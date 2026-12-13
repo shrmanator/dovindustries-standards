@@ -78,12 +78,21 @@ pnpm add -D github:shrmanator/dovindustries-standards#v0.2.0
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
 
 ```js
-import { boundaries, noSilencing, thresholds } from "@dovindustries/standards/eslint";
+import {
+  boundaries,
+  importCycles,
+  noSilencing,
+  thresholds,
+  typescriptRules,
+} from "@dovindustries/standards/eslint";
 
 const source = ["{app,components,hooks,lib}/**/*.{ts,tsx}"];
 
+// The project's existing config registers the TypeScript parser, the
+// "@typescript-eslint" plugin and an import plugin ("import-x" here).
 export default [
-  { files: source, rules: thresholds },
+  { files: source, rules: { ...thresholds, ...typescriptRules } },
+  { files: source, ...importCycles("import-x") },
   { files: ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"], ...noSilencing },
   ...boundaries([
     {
@@ -107,8 +116,10 @@ export default [
 ];
 ```
 
-`imports` takes package names and covers their subpaths, `import()` and
-`require()`. `syntax` takes ESLint selectors (see ESLint's own docs) for vendor calls that don't show up as an import.
+`typescriptRules` bans `any` and unused code (names starting with `_` are
+allowed). `importCycles()` bans circular imports; pass the name the project's
+import plugin is registered under. `imports` takes package names and covers
+their subpaths, `import()` and `require()`. `syntax` takes ESLint selectors (see ESLint's own docs) for vendor calls that don't show up as an import.
 
 **Python.** Create `ruff.toml` in the project root:
 

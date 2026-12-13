@@ -2,8 +2,9 @@
  * Shared ESLint rules for dovindustries TypeScript projects.
  *
  * A project spreads `thresholds` and `noSilencing` into its source-file config
- * and appends the blocks returned by `boundaries()`. Needs ESLint 9 and nothing
- * else.
+ * and appends the blocks returned by `boundaries()`. Those need ESLint 9 and
+ * nothing else. TypeScript projects also use `typescriptRules` and
+ * `importCycles()`, which need plugins the project already registers.
  */
 import { explainSilencedChecks } from "./silencing.mjs";
 
@@ -18,6 +19,51 @@ export const thresholds = {
   complexity: ["error", 10],
   "no-console": ["error", { allow: ["warn", "error"] }],
 };
+
+/**
+ * TypeScript rules: no `any`, and no unused code except names that start with
+ * `_`. The project registers the `@typescript-eslint` plugin itself, through
+ * typescript-eslint or a framework config that includes it.
+ *
+ * @type {import("eslint").Linter.RulesRecord}
+ */
+export const typescriptRules = {
+  "@typescript-eslint/no-explicit-any": "error",
+  "no-unused-vars": "off",
+  "@typescript-eslint/no-unused-vars": [
+    "error",
+    {
+      argsIgnorePattern: "^_",
+      varsIgnorePattern: "^_",
+      caughtErrorsIgnorePattern: "^_",
+      ignoreRestSiblings: true,
+    },
+  ],
+};
+
+const TYPESCRIPT_FILES = [".ts", ".tsx", ".mts", ".cts"];
+
+/**
+ * No circular imports. `plugin` is the name the project registered its import
+ * plugin under: "import-x" for eslint-plugin-import-x, "import" for
+ * eslint-plugin-import. The project keeps its own resolver setting.
+ *
+ * The `parsers` setting matters: without it the import plugin cannot read the
+ * TypeScript files an import points to, and the cycle check passes without
+ * checking anything.
+ *
+ * @param {string} [plugin]
+ * @returns {import("eslint").Linter.Config}
+ */
+export function importCycles(plugin = "import-x") {
+  if (typeof plugin !== "string" || !plugin) {
+    throw new Error('importCycles(): pass the import plugin\'s name, such as "import-x".');
+  }
+  return {
+    settings: { [`${plugin}/parsers`]: { "@typescript-eslint/parser": TYPESCRIPT_FILES } },
+    rules: { [`${plugin}/no-cycle`]: ["error", { maxDepth: 10 }] },
+  };
+}
 
 /**
  * Every disable comment, type-check escape and skipped test needs a reason

@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { Linter } from "eslint";
-import { boundaries, noSilencing, thresholds } from "../eslint/index.mjs";
+import { ESLint, Linter } from "eslint";
+import importPlugin from "eslint-plugin-import";
+import importX from "eslint-plugin-import-x";
+import tseslint from "typescript-eslint";
+import {
+  boundaries,
+  importCycles,
+  noSilencing,
+  thresholds,
+  typescriptRules,
+} from "../eslint/index.mjs";
+import { tempDir, write } from "./helpers.mjs";
 
 const AUTH = {
   name: "auth",
@@ -177,5 +187,95 @@ describe("noSilencing", () => {
     assert.match(check("it.todo('a');").join(), /Say why/);
     assert.deepEqual(check("// Flaky until the clock is mocked\nit.skip('a', () => {});"), []);
     assert.deepEqual(check("other.skip('a'); test('a', () => {});"), []);
+  });
+});
+
+describe("typescriptRules", () => {
+  /** @type {import("eslint").Linter.Config[]} */
+  const config = [
+    {
+      files: ["**/*.ts"],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { "@typescript-eslint": tseslint.plugin },
+      rules: typescriptRules,
+    },
+  ];
+  const check = (code) =>
+    new Linter({ configType: "flat" })
+      .verify(code, config, { filename: "src/a.ts" })
+      .map((problem) => problem.ruleId);
+
+  test("bans any", () => {
+    assert.deepEqual(check("export const a: any = 1;"), ["@typescript-eslint/no-explicit-any"]);
+  });
+
+  test("bans unused code, once, unless its name starts with _", () => {
+    assert.deepEqual(check("const a = 1;\nexport {};"), ["@typescript-eslint/no-unused-vars"]);
+    assert.deepEqual(check("export function f(_unused: number) { const _b = 1; }"), []);
+    // Taking `a` out to keep the rest is deliberate, not dead code.
+    assert.deepEqual(check("const { a, ...rest } = { a: 1, b: 2 };\nexport { rest };"), []);
+  });
+});
+
+describe("importCycles()", () => {
+  /** How each import plugin is registered and told to resolve paths. */
+  const PLUGINS = {
+    "import-x": {
+      plugin: importX,
+      settings: { "import-x/resolver-next": [importX.createNodeResolver()] },
+    },
+    import: {
+      plugin: importPlugin,
+      settings: { "import/resolver": { node: { extensions: [".ts", ".js"] } } },
+    },
+  };
+
+  /** Lints `files` as a TypeScript project and returns each problem's rule. */
+  async function lint(files, name = "import-x") {
+    const cwd = tempDir();
+    write(cwd, files);
+    const eslint = new ESLint({
+      cwd,
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser: tseslint.parser },
+          plugins: { [name]: PLUGINS[name].plugin },
+          settings: PLUGINS[name].settings,
+        },
+        { files: ["**/*.ts"], ...importCycles(name) },
+      ],
+    });
+    const results = await eslint.lintFiles(["**/*.ts"]);
+    return results.flatMap((result) => result.messages.map((message) => message.ruleId));
+  }
+
+  test("fails on files that import each other", async () => {
+    const files = {
+      "src/a.ts": 'import { b } from "./b.ts";\nexport const a = () => b;\n',
+      "src/b.ts": 'import { a } from "./a.ts";\nexport const b = () => a;\n',
+    };
+    assert.deepEqual(await lint(files), ["import-x/no-cycle", "import-x/no-cycle"]);
+  });
+
+  test("passes imports that go one way", async () => {
+    const files = {
+      "src/a.ts": 'import { b } from "./b.ts";\nexport const a = () => b;\n',
+      "src/b.ts": "export const b = 1;\n",
+    };
+    assert.deepEqual(await lint(files), []);
+  });
+
+  test("works with eslint-plugin-import too", async () => {
+    const files = {
+      "src/a.ts": 'import { b } from "./b";\nexport const a = () => b;\n',
+      "src/b.ts": 'import { a } from "./a";\nexport const b = () => a;\n',
+    };
+    assert.deepEqual(await lint(files, "import"), ["import/no-cycle", "import/no-cycle"]);
+  });
+
+  test("rejects a missing plugin name", () => {
+    assert.throws(() => importCycles(""), /plugin's name/);
   });
 });

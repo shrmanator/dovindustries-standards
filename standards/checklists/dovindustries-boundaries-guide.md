@@ -11,12 +11,21 @@ once on a file outside the folder.
 **TypeScript.** In `eslint.config.mjs`:
 
 ```js
-import { boundaries, noSilencing, thresholds } from "@dovindustries/standards/eslint";
+import {
+  boundaries,
+  importCycles,
+  noSilencing,
+  thresholds,
+  typescriptRules,
+} from "@dovindustries/standards/eslint";
 
 const source = ["{app,components,hooks,lib}/**/*.{ts,tsx}"];
 
+// The project's existing config registers the TypeScript parser, the
+// "@typescript-eslint" plugin and an import plugin ("import-x" here).
 export default [
-  { files: source, rules: thresholds },
+  { files: source, rules: { ...thresholds, ...typescriptRules } },
+  { files: source, ...importCycles("import-x") },
   { files: ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"], ...noSilencing },
   ...boundaries([
     {

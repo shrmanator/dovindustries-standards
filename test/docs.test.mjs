@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { Linter } from "eslint";
+import importX from "eslint-plugin-import-x";
+import tseslint from "typescript-eslint";
 import { codeBlocks, REPO_ROOT, tempDir } from "./helpers.mjs";
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
@@ -24,7 +26,14 @@ describe("README and skill examples", () => {
     const helper = pathToFileURL(join(REPO_ROOT, "eslint/index.mjs")).href;
     const file = join(tempDir(), "eslint.config.mjs");
     writeFileSync(file, eslintExample(README).replace("@dovindustries/standards/eslint", helper));
-    const { default: config } = await import(pathToFileURL(file).href);
+    const { default: example } = await import(pathToFileURL(file).href);
+    // What the example expects the project's existing config to register.
+    const existing = {
+      files: ["**/*.{ts,tsx}"],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { "@typescript-eslint": tseslint.plugin, "import-x": importX },
+    };
+    const config = [existing, ...example];
     const errors = (code, filename) =>
       new Linter().verify(code, config, { filename }).map((problem) => problem.message);
 
@@ -34,6 +43,7 @@ describe("README and skill examples", () => {
     assert.deepEqual(errors("db.auth.getUser();", "lib/auth/user.ts"), []);
     assert.deepEqual(errors('import "example-ai-sdk";', "lib/ai/model.ts"), []);
     assert.match(errors("// @ts-ignore\nconst a = 1;", "scripts/run.mjs").join(), /ts-expect/);
+    assert.match(errors("export const a: any = 1;", "lib/a.ts").join(), /Unexpected any/);
   });
 });
 
