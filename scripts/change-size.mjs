@@ -103,7 +103,9 @@ const weight = (file) => file.added + file.removed * REMOVED_WEIGHT;
 /** @param {string} path */
 const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
 /** @param {string} path */
-const isStandardsCopy = (path) => path.startsWith(".claude/") && path.includes("dovindustries-");
+const isStandardsCopy = (path) =>
+  path.startsWith(".dovindustries/") ||
+  (path.startsWith(".claude/") && path.includes("dovindustries-"));
 
 /**
  * The paths git marks `linguist-generated`, from `.gitattributes`.

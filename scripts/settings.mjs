@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
  *   [key: string]: unknown }} Settings
  */
 
-const HOOK_FILE = "dovindustries-lint-on-write.mjs";
+const HOOK_SCRIPT = ".dovindustries/hooks/lint-on-write.mjs";
 
 /** Runs from the project root even after the agent changes directory. */
 export const HOOK_GROUP = {
@@ -19,7 +19,7 @@ export const HOOK_GROUP = {
   hooks: [
     {
       type: "command",
-      command: `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${HOOK_FILE}"`,
+      command: `node "$CLAUDE_PROJECT_DIR/${HOOK_SCRIPT}"`,
       timeout: 60,
     },
   ],
@@ -30,8 +30,14 @@ export const HOOK_GROUP = {
  * @returns {value is Record<string, any>}
  */
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-/** @param {Hook} hook */
-const isOurs = (hook) => typeof hook?.command === "string" && hook.command.includes(HOOK_FILE);
+
+/**
+ * Matches the current hook and the one older versions put in `.claude/hooks/`.
+ *
+ * @param {Hook} hook
+ */
+const isOurs = (hook) =>
+  typeof hook?.command === "string" && /dovindustries[^"\s]*lint-on-write\.mjs/.test(hook.command);
 
 /**
  * Why the settings can't be updated safely, or null when they can.

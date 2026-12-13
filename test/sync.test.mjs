@@ -5,8 +5,10 @@ import { describe, test } from "node:test";
 import { runScript, tempDir, tempProject } from "./helpers.mjs";
 
 const SYNC = "scripts/cli.mjs";
-const RULES = ".claude/rules/dovindustries-coding-rules.md";
-const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/dovindustries-lint-on-write.mjs"';
+const CHECKLIST = ".dovindustries/checklists/dovindustries-testing-checklist.md";
+const START = "<!-- dovindustries-standards:start -->";
+const END = "<!-- dovindustries-standards:end -->";
+const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/.dovindustries/hooks/lint-on-write.mjs"';
 
 const settingsOf = (project) =>
   JSON.parse(readFileSync(join(project, ".claude/settings.json"), "utf8"));
@@ -26,13 +28,16 @@ function synced() {
 }
 
 describe("sync", () => {
-  test("copies the rules, skill and hook, and registers the hook from the project root", () => {
+  test("adds the rules, checklists, hook and Claude adapter, and registers the hook", () => {
     const project = synced();
 
     for (const file of [
-      RULES,
+      "AGENTS.md",
+      "CLAUDE.md",
+      CHECKLIST,
+      ".dovindustries/checklists/dovindustries-boundaries-guide.md",
+      ".dovindustries/hooks/lint-on-write.mjs",
       ".claude/skills/dovindustries-coding-standards/SKILL.md",
-      ".claude/hooks/dovindustries-lint-on-write.mjs",
     ]) {
       assert.ok(existsSync(join(project, file)), file);
     }
@@ -43,8 +48,8 @@ describe("sync", () => {
     const python = tempProject("pyproject.toml");
     runScript(SYNC, [python]);
 
-    assert.ok(existsSync(join(python, ".claude/dovindustries-ruff.toml")));
-    assert.ok(!existsSync(join(synced(), ".claude/dovindustries-ruff.toml")));
+    assert.ok(existsSync(join(python, ".dovindustries/ruff.toml")));
+    assert.ok(!existsSync(join(synced(), ".dovindustries/ruff.toml")));
   });
 
   test("keeps existing settings and registers the hook once", () => {
@@ -71,13 +76,77 @@ describe("sync", () => {
 
   test("removes managed files that left the standards and keeps the project's own", () => {
     const project = synced();
-    writeFileSync(join(project, ".claude/rules/dovindustries-retired.md"), "old");
+    mkdirSync(join(project, ".claude/rules"), { recursive: true });
+    writeFileSync(join(project, ".claude/rules/dovindustries-coding-rules.md"), "old layout");
+    writeFileSync(join(project, ".dovindustries/checklists/retired.md"), "old");
     writeFileSync(join(project, ".claude/rules/project-notes.md"), "ours");
 
     runScript(SYNC, [project]);
 
-    assert.ok(!existsSync(join(project, ".claude/rules/dovindustries-retired.md")));
+    assert.ok(!existsSync(join(project, ".claude/rules/dovindustries-coding-rules.md")));
+    assert.ok(!existsSync(join(project, ".dovindustries/checklists/retired.md")));
     assert.ok(existsSync(join(project, ".claude/rules/project-notes.md")));
+  });
+});
+
+describe("sync: AGENTS.md and CLAUDE.md", () => {
+  const read = (project, file) => readFileSync(join(project, file), "utf8");
+  const section = (text) => text.slice(text.indexOf(START), text.indexOf(END) + END.length);
+
+  test("puts the rules in a marked section of a new AGENTS.md", () => {
+    const agents = read(synced(), "AGENTS.md");
+
+    assert.match(agents, /^# AGENTS\.md\n\n<!-- dovindustries-standards:start -->/);
+    assert.match(section(agents), /## dovindustries coding rules/);
+    assert.match(section(agents), /### Swappable boundaries/);
+  });
+
+  test("adds the section to an existing AGENTS.md without touching the rest", () => {
+    const project = tempProject();
+    writeFileSync(join(project, "AGENTS.md"), "# Our project\n\nUse pnpm.\n");
+
+    runScript(SYNC, [project]);
+    runScript(SYNC, [project]);
+
+    const agents = read(project, "AGENTS.md");
+    assert.ok(agents.startsWith("# Our project\n\nUse pnpm.\n\n" + START));
+    assert.equal(agents.split(START).length, 2);
+  });
+
+  test("replaces an outdated section in place, keeping text on both sides", () => {
+    const project = tempProject();
+    writeFileSync(join(project, "AGENTS.md"), `Before.\n\n${START}\nold rules\n${END}\n\nAfter.\n`);
+
+    runScript(SYNC, [project]);
+
+    const agents = read(project, "AGENTS.md");
+    assert.match(agents, /^Before\.\n\n<!-- dovindustries-standards:start -->/);
+    assert.match(agents, /<!-- dovindustries-standards:end -->\n\nAfter\.\n$/);
+    assert.doesNotMatch(agents, /old rules/);
+  });
+
+  test("refuses broken markers and changes nothing", () => {
+    for (const text of [`${START}\nno end`, `${END}\n${START}`, `${START}${END}${START}${END}`]) {
+      const project = tempProject();
+      writeFileSync(join(project, "AGENTS.md"), text);
+
+      const result = runScript(SYNC, [project]);
+
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /broken dovindustries-standards markers/);
+      assert.equal(read(project, "AGENTS.md"), text);
+      assert.ok(!existsSync(join(project, ".dovindustries")));
+    }
+  });
+
+  test("adds the @AGENTS.md line to CLAUDE.md once, keeping what is there", () => {
+    assert.equal(read(synced(), "CLAUDE.md"), "@AGENTS.md\n");
+
+    const project = tempProject();
+    writeFileSync(join(project, "CLAUDE.md"), "# Claude notes\n");
+    runScript(SYNC, [project]);
+    runScript(SYNC, [project]);
+    assert.equal(read(project, "CLAUDE.md"), "@AGENTS.md\n\n# Claude notes\n");
   });
 });
 
@@ -88,7 +157,9 @@ describe("sync --check", () => {
     const result = check(tempProject());
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /out of date: \.claude\/rules\/dovindustries-coding-rules\.md/);
+    assert.match(result.stderr, /out of date: rules in AGENTS\.md/);
+    assert.match(result.stderr, /missing: the "@AGENTS\.md" line in CLAUDE\.md/);
+    assert.match(result.stderr, /out of date: \.dovindustries\/checklists\//);
     assert.match(result.stderr, /out of date: lint-on-write hook/);
     assert.match(
       result.stderr,
@@ -102,32 +173,34 @@ describe("sync --check", () => {
 
   test("names a copied file that was edited locally", () => {
     const project = synced();
-    writeFileSync(join(project, RULES), "edited");
+    writeFileSync(join(project, CHECKLIST), "edited");
 
     assert.match(
       check(project).stderr,
-      /out of date: \.claude\/rules\/dovindustries-coding-rules\.md/,
+      /out of date: \.dovindustries\/checklists\/dovindustries-testing/,
     );
   });
 
   test("treats a Windows (CRLF) checkout as up to date", () => {
     const project = synced();
-    const path = join(project, RULES);
-    writeFileSync(path, readFileSync(path, "utf8").replaceAll("\n", "\r\n"));
+    for (const file of [CHECKLIST, "AGENTS.md", "CLAUDE.md"]) {
+      const path = join(project, file);
+      writeFileSync(path, readFileSync(path, "utf8").replaceAll("\n", "\r\n"));
+    }
 
     assert.equal(check(project).status, 0);
   });
 
   test("reports managed files that left the standards", () => {
     const project = synced();
-    writeFileSync(join(project, ".claude/rules/dovindustries-retired.md"), "old");
+    writeFileSync(join(project, ".dovindustries/checklists/retired.md"), "old");
 
     const result = check(project);
 
     assert.equal(result.status, 1);
     assert.match(
       result.stderr,
-      /no longer part of the standards: \.claude\/rules\/dovindustries-retired\.md/,
+      /no longer part of the standards: \.dovindustries\/checklists\/retired\.md/,
     );
   });
 
@@ -135,7 +208,9 @@ describe("sync --check", () => {
     const project = tempProject();
     check(project);
 
-    assert.ok(!existsSync(join(project, ".claude")));
+    for (const path of [".claude", ".dovindustries", "AGENTS.md", "CLAUDE.md"]) {
+      assert.ok(!existsSync(join(project, path)), path);
+    }
   });
 });
 
@@ -157,7 +232,8 @@ describe("sync refuses unsafe runs", () => {
         result.stderr,
         /^dovindustries-standards: cannot (read|update) .*settings\.json/,
       );
-      assert.ok(!existsSync(join(project, RULES)), settings);
+      assert.ok(!existsSync(join(project, CHECKLIST)), settings);
+      assert.ok(!existsSync(join(project, "AGENTS.md")), settings);
     }
   });
 

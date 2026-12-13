@@ -1,17 +1,17 @@
 /**
- * What the standards put in a project's `.claude/` folder, and how to tell
- * whether a project's copy matches.
+ * What the standards put in a project, and how to tell whether a project's
+ * copy matches.
  *
- * Every managed path contains a `dovindustries-` name, so sync can update and
- * remove its own files without touching anything the project added.
+ * Shared files go in `.dovindustries/`, where every agent and person can read
+ * them. Each agent's own files (an adapter) go where that agent looks, under a
+ * `dovindustries-` name. Sync owns everything in `.dovindustries/` and every
+ * `dovindustries-` path in an adapter folder, and nothing else.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const CLAUDE_SOURCE = join(ROOT, "claude");
-const RUFF_SOURCE = join(ROOT, "ruff", "ruff.toml");
 const PYTHON_MARKERS = [
   "pyproject.toml",
   "ruff.toml",
@@ -20,7 +20,12 @@ const PYTHON_MARKERS = [
   "setup.py",
 ];
 
-export const RUFF_COPY = "dovindustries-ruff.toml";
+/** Where the shared files go in a project. */
+export const SHARED_DIR = ".dovindustries";
+/** Folders that adapters write into, as [source folder, project folder]. */
+const ADAPTERS = [["adapters/claude", ".claude"]];
+
+export const RULES_SOURCE = join(ROOT, "standards", "rules.md");
 export const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
 /** @param {string} path */
@@ -38,8 +43,17 @@ function listFiles(dir) {
   });
 }
 
-/** @param {string} path */
-const isManaged = (path) => path.split("/").some((part) => part.startsWith("dovindustries-"));
+/**
+ * Every file under `sourceDir`, keyed by its path under `projectDir`.
+ *
+ * @param {string} sourceDir
+ * @param {string} projectDir
+ * @returns {Array<[string, string]>}
+ */
+function mirror(sourceDir, projectDir) {
+  const from = join(ROOT, sourceDir);
+  return listFiles(from).map((path) => [`${projectDir}/${toPosix(relative(from, path))}`, path]);
+}
 
 /** @param {string} projectDir */
 export function isPythonProject(projectDir) {
@@ -47,32 +61,49 @@ export function isPythonProject(projectDir) {
 }
 
 /**
- * Map of path inside `.claude/` (posix) to the source file it is copied from.
+ * Map of project path (posix) to the source file it is copied from.
  *
  * @param {string} projectDir
  * @returns {Map<string, string>}
  */
 export function expectedFiles(projectDir) {
-  const files = new Map(
-    listFiles(CLAUDE_SOURCE).map((path) => [toPosix(relative(CLAUDE_SOURCE, path)), path]),
-  );
-  if (isPythonProject(projectDir)) files.set(RUFF_COPY, RUFF_SOURCE);
+  const files = new Map([
+    ...mirror("standards/checklists", `${SHARED_DIR}/checklists`),
+    ...mirror("hooks", `${SHARED_DIR}/hooks`),
+    ...ADAPTERS.flatMap(([source, target]) => mirror(source, target)),
+  ]);
+  if (isPythonProject(projectDir)) {
+    files.set(`${SHARED_DIR}/ruff.toml`, join(ROOT, "ruff/ruff.toml"));
+  }
   return files;
 }
 
-/** Compares text the way git stores it, so CRLF checkouts are not "changed". */
-/** @param {string} path */
-const normalized = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+/**
+ * True for a project path that sync owns.
+ *
+ * @param {string} path
+ */
+const isManaged = (path) =>
+  path.startsWith(`${SHARED_DIR}/`) ||
+  (ADAPTERS.some(([, target]) => path.startsWith(`${target}/`)) &&
+    path.split("/").some((part) => part.startsWith("dovindustries-")));
+
+/**
+ * Compares text the way git stores it, so CRLF checkouts are not "changed".
+ *
+ * @param {string} path
+ */
+export const normalized = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
 
 /**
  * Expected files whose copy in the project is missing or different.
  *
- * @param {string} claudeDir
+ * @param {string} projectDir
  * @param {Map<string, string>} expected
  */
-export function outdatedFiles(claudeDir, expected) {
+export function outdatedFiles(projectDir, expected) {
   return [...expected].filter(([path, source]) => {
-    const copy = join(claudeDir, path);
+    const copy = join(projectDir, path);
     return !existsSync(copy) || normalized(copy) !== normalized(source);
   });
 }
@@ -80,11 +111,13 @@ export function outdatedFiles(claudeDir, expected) {
 /**
  * Managed files in the project that are no longer part of the standards.
  *
- * @param {string} claudeDir
+ * @param {string} projectDir
  * @param {Map<string, string>} expected
  */
-export function staleFiles(claudeDir, expected) {
-  return listFiles(claudeDir)
-    .map((path) => toPosix(relative(claudeDir, path)))
+export function staleFiles(projectDir, expected) {
+  const roots = [SHARED_DIR, ...ADAPTERS.map(([, target]) => target)];
+  return roots
+    .flatMap((root) => listFiles(join(projectDir, root)))
+    .map((path) => toPosix(relative(projectDir, path)))
     .filter((path) => isManaged(path) && !expected.has(path));
 }

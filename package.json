@@ -7,10 +7,12 @@
     "./eslint": "./eslint/index.mjs"
   },
   "files": [
-    "claude",
-    "eslint/index.mjs",
+    "adapters",
+    "eslint",
+    "hooks",
     "ruff",
-    "scripts"
+    "scripts",
+    "standards"
   ],
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",

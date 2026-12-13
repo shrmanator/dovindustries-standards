@@ -5,20 +5,24 @@ checks that enforce them.
 
 Written rules get skipped; checks that fail the build do not. So the limits a
 machine can judge (file and function length, complexity, stray logging, and
-swappable boundaries) are lint rules. They run on every file an agent writes and
-in CI. Everything else is written down for the people and agents reviewing the
-change.
+swappable boundaries) are lint rules. They run in CI, and on every file an agent
+writes where the agent supports a write hook. Everything else is written down
+for the people and agents reviewing the change.
+
+The standards are for every person and every coding agent, not one tool. The
+rules go in the project's `AGENTS.md`, and the checklists are plain files.
 
 ## What's inside
 
-| Path               | What it is                                                                      |
-| ------------------ | ------------------------------------------------------------------------------- |
-| `claude/rules/`    | Rules every Claude session loads: boundaries, limits, quality gate, reporting.  |
-| `claude/skills/`   | The detailed checklists, loaded on demand, and how to add a boundary.           |
-| `claude/hooks/`    | Lints each JavaScript, TypeScript or Python file an agent writes, as it writes. |
-| `eslint/`          | Shared ESLint limits and the `boundaries()` helper.                             |
-| `ruff/`            | Shared Ruff config for Python projects.                                         |
-| `scripts/sync.mjs` | Copies the standards into a project, and checks that the copy is current.       |
+| Path                    | What it is                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report. |
+| `standards/checklists/` | The detailed checklists, and how to add a boundary.                            |
+| `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.      |
+| `adapters/claude/`      | What Claude Code needs on top: a skill listing the checklists.                 |
+| `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.             |
+| `ruff/`                 | Shared Ruff config for Python projects.                                        |
+| `scripts/`              | The command: sync, `--check` (copy current, gate complete) and `change-size`.  |
 
 The core idea is **swappable boundaries**: every outside service (auth,
 database, AI model, email, payments) sits behind one folder, and lint blocks
@@ -30,7 +34,7 @@ folder, not hunting through the codebase.
 These standards name no vendor. Vendors change their products, and copied notes
 go stale, so the rules hold only practice that lasts.
 
-For vendor-specific work, the rules tell the agent to get current guidance from
+For vendor-specific work, the rules say to get current guidance from
 the vendor itself: its official agent skill, then its official docs tool, then
 its official docs. Skills count only if the vendor publishes them from its own
 GitHub organization. Install those per project, following each vendor's own
@@ -38,7 +42,7 @@ instructions.
 
 ## Add the standards to a project
 
-### 1. Copy in the Claude rules
+### 1. Add the rules and checklists
 
 From the project root:
 
@@ -46,12 +50,22 @@ From the project root:
 npx github:shrmanator/dovindustries-standards#v0.2.0
 ```
 
-This copies the rules, checklists and hook into `.claude/`, plus the shared Ruff
-config in Python projects, and registers the hook in `.claude/settings.json`,
-keeping any settings already there. Commit the result.
+This puts:
 
-Every file it manages has `dovindustries-` in its path. Sync updates and removes
-those files; it never touches anything else in `.claude/`.
+- **The rules** in `AGENTS.md`, between `dovindustries-standards` start and end
+  markers. It creates the file if needed and never touches anything outside
+  the markers.
+- **The checklists, write hook and shared Ruff config** (Python projects) in
+  `.dovindustries/`. Sync owns that folder.
+- **The Claude Code adapter:** an `@AGENTS.md` line in `CLAUDE.md`, so Claude
+  reads the rules too, a skill in `.claude/skills/`, and the write hook in
+  `.claude/settings.json`, keeping any settings already there.
+
+Commit the result. If the project has its own write hook that lints, remove it
+so files aren't linted twice.
+
+Agents that read `AGENTS.md` get the rules with no more setup. Any other tool
+can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <file>`.
 
 ### 2. Turn on lint
 
@@ -99,7 +113,7 @@ export default [
 **Python.** Create `ruff.toml` in the project root:
 
 ```toml
-extend = ".claude/dovindustries-ruff.toml"
+extend = ".dovindustries/ruff.toml"
 
 [lint.flake8-tidy-imports.banned-api]
 "example_db".msg = "database boundary: database calls belong in app/db/."
@@ -153,9 +167,9 @@ project's build without warning.
 
 ## Why the files are copied in
 
-Claude Code cloud sessions read a repository's own `.claude/` folder, but they
-don't install the plugins its settings list. Copying the files in works on every
-machine, in every session, and in CI. The `--check` step keeps the copies honest.
+Every agent, every session and CI read the repository's own files, but not
+plugins or settings installed on someone's machine. Copying the files in works
+everywhere, and the `--check` step keeps the copies honest.
 
 ## Changing a standard
 

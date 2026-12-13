@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * PostToolUse hook: lint the file an agent just wrote, at write time.
+ * Lints one file the moment it is written, so problems surface at write time.
+ *
+ * Any tool can call it with the file path as its argument. An agent's write
+ * hook can instead send JSON on stdin with `tool_input.file_path`, the shape
+ * Claude Code sends; the project folder comes from CLAUDE_PROJECT_DIR when set.
  *
  * Reports problems; never edits the file. JavaScript and TypeScript run through
  * the project's own ESLint. Python runs through Ruff, plus the 400-line file
  * limit Ruff lacks, but only in projects that have a Ruff config. Anything the
  * project has not set up is skipped, not failed.
  *
- * Exit code 2 feeds stderr back to the agent so it fixes problems now.
+ * Exit code 2 means problems were found; they are on stderr. Agents that read
+ * hook output get them back and can fix them now.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -111,7 +116,7 @@ function isInsideProject(file) {
   return existsSync(file) && path !== "" && !path.startsWith("..") && !isAbsolute(path);
 }
 
-const filePath = readFilePath();
+const filePath = process.argv[2] ?? readFilePath();
 const file = filePath ? resolve(projectDir, filePath) : null;
 const problems = file && isInsideProject(file) ? lint(file) : null;
 

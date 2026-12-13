@@ -1,9 +1,14 @@
-# dovindustries coding rules (all projects)
+## dovindustries coding rules
 
-These rules apply in every dovindustries project. A project's own `CLAUDE.md` or
-`AGENTS.md` adds to them and wins where the two conflict.
+These rules apply in every dovindustries project, to every person and every
+agent working in it. The rest of this file and the project's own docs add to
+them, and win where the two conflict.
 
-## Reply format
+The detailed checklists are in `.dovindustries/checklists/`. Review every diff
+against the code smells, coding standard and testing checklists; open the
+others when a change touches their area.
+
+### Reply format
 
 Every reply to the user uses this shape:
 
@@ -16,7 +21,7 @@ heading, and come up only when they become relevant. A final report (below)
 uses the same shape: the result is the bottom line, the checks go under what we
 know, and the architecture note goes under Details.
 
-## Swappable boundaries
+### Swappable boundaries
 
 - Every outside service (auth, database, AI model, email, payments, storage)
   sits behind one folder. The rest of the code calls the app's own functions
@@ -24,11 +29,11 @@ know, and the architecture note goes under Details.
 - Swapping a provider must mean rewriting that one folder, not its callers.
 - The boundary returns the app's own types. Add a field only when a caller
   needs it.
-- Where the project lints, each boundary is enforced by a lint rule (see the
-  `dovindustries-coding-standards` skill). A boundary that lives only in prose
-  erodes.
+- Where the project lints, each boundary is enforced by a lint rule (see
+  `.dovindustries/checklists/dovindustries-boundaries-guide.md`). A boundary
+  that lives only in prose erodes.
 
-## Vendor knowledge
+### Vendor knowledge
 
 - These rules hold only practice that lasts. They name no vendor on purpose:
   vendors change their products, and copied notes go stale.
@@ -51,7 +56,7 @@ know, and the architecture note goes under Details.
 - Don't write links to vendor docs; links go stale. Say to find the vendor's
   official docs instead.
 
-## Size and shape
+### Size and shape
 
 - Files at most 400 lines, functions at most 75 lines, complexity at most 10,
   no `console.log` or `print()`. The shared lint enforces these where the
@@ -60,7 +65,7 @@ know, and the architecture note goes under Details.
   abstractions nobody needs yet. Lint catches some of these; check the rest
   when you re-read the diff.
 
-## Quality gate
+### Quality gate
 
 - For non-trivial work, plan first: files, approach, verification, main risks.
 - The first working version is not done. Re-read the diff and remove every
@@ -81,7 +86,7 @@ know, and the architecture note goes under Details.
   one added goes in the final report. Lint enforces the reason; a skipped test
   without one fails, and a focused test (`.only`) always fails.
 
-## Small changes
+### Small changes
 
 - One change does one thing. Don't mix a refactor, a feature and a fix.
 - Aim for under 400 changed lines, not counting lockfiles and generated files.
@@ -92,7 +97,7 @@ know, and the architecture note goes under Details.
   `large-change` label, which skips the size check. Say why in its
   description.
 
-## Review standard
+### Review standard
 
 - Approve a change once it clearly improves the health of the code, even if
   it isn't perfect. Never approve one that makes the code worse.
@@ -103,7 +108,7 @@ know, and the architecture note goes under Details.
 - Review your own diff this way before calling work done. The detailed
   checklist is in the git workflow checklist's code review section.
 
-## Verifying
+### Verifying
 
 - A check is worth only what its environment can reveal. Ask what would have to
   go wrong for it to fail, and whether this environment can produce that.
@@ -111,7 +116,7 @@ know, and the architecture note goes under Details.
 - Test what is actually served or run, not only the helper behind it.
 - Drive anything that crosses a boundary end to end at least once.
 
-## Final report
+### Final report
 
 When finishing a change, report what changed, the checks run, and anything
 skipped. For new features, new outside services, or changed boundaries, add an

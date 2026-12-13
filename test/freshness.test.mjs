@@ -23,7 +23,8 @@ const STALE = [
 const VENDORS =
   /\b(Next\.js|Supabase|Vercel|shadcn|Tailwind|Safari|iOS|iPadOS|Android|Gemini|Radix|Zod|Framer|Lordicon|Lottie|Figma|Postgres|PostgreSQL|React|Apple|WWDC|Material Design|Playwright)\b/;
 
-const DOCS = join(REPO_ROOT, "claude");
+const DOC_DIRS = ["standards", "adapters"].map((dir) => join(REPO_ROOT, dir));
+const docFiles = () => DOC_DIRS.flatMap(markdownFiles);
 
 function markdownFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -44,7 +45,7 @@ function proseLines(text) {
 }
 
 test("the shared docs hardcode no facts a vendor will change", () => {
-  const hits = markdownFiles(DOCS).flatMap((file) =>
+  const hits = docFiles().flatMap((file) =>
     proseLines(readFileSync(file, "utf8")).flatMap(({ number, text }) =>
       STALE.filter(([pattern]) => pattern.test(text)).map(
         ([, what]) =>
@@ -61,7 +62,7 @@ const PLACEHOLDER_HOST =
   /^https?:\/\/([\w-]+\.)?(example\.com|localhost|yoursite\.com|link\.com|library\.com|project\.com|sponsor\.com)\b|^https?:\/\/github\.com\/(user|sponsors\/user)(\/|$)/;
 
 test("the shared docs link to no outside page", () => {
-  const files = [...markdownFiles(DOCS), join(REPO_ROOT, "README.md")];
+  const files = [...docFiles(), join(REPO_ROOT, "README.md")];
   const hits = files.flatMap((file) =>
     readFileSync(file, "utf8")
       .split("\n")
@@ -76,7 +77,7 @@ test("the shared docs link to no outside page", () => {
 });
 
 test("the shared docs name no vendor, in prose or code", () => {
-  const hits = markdownFiles(DOCS).flatMap((file) =>
+  const hits = docFiles().flatMap((file) =>
     readFileSync(file, "utf8")
       .split("\n")
       .flatMap((line, i) =>

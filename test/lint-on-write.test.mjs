@@ -12,7 +12,7 @@ import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { hasRuff, REPO_ROOT, runScript, tempDir } from "./helpers.mjs";
 
-const HOOK = "claude/hooks/dovindustries-lint-on-write.mjs";
+const HOOK = "hooks/lint-on-write.mjs";
 
 /**
  * Simulates Claude Code calling the hook after writing `file`.
@@ -158,6 +158,19 @@ describe("lint-on-write hook: paths and input", () => {
 
   test("ignores input it cannot parse", () => {
     assert.equal(runScript(HOOK, [], { input: "not json" }).status, 0);
+  });
+
+  test("takes the file path as an argument, for tools that don't send JSON", () => {
+    const project = fakeEslintProject({ status: 1, output: "bad.js: 1 problem" });
+    writeFileSync(join(project, "bad.js"), "x\n");
+
+    const result = runScript(HOOK, ["bad.js"], {
+      cwd: project,
+      replaceEnv: { PATH: process.env.PATH },
+    });
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Lint problems in bad\.js:\n\nbad\.js: 1 problem/);
   });
 });
 

@@ -73,7 +73,8 @@ describe("change-size", () => {
       "app/pnpm-lock.yaml": lines(500),
       ".gitattributes": "gen/** linguist-generated\n",
       "gen/types.ts": lines(500),
-      ".claude/rules/dovindustries-coding-rules.md": lines(500),
+      ".dovindustries/checklists/dovindustries-testing-checklist.md": lines(500),
+      ".claude/skills/dovindustries-coding-standards/SKILL.md": lines(500),
       "src/app.ts": lines(3),
     });
 

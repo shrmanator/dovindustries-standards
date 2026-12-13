@@ -8,7 +8,7 @@ import { codeBlocks, REPO_ROOT, tempDir } from "./helpers.mjs";
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
 const README = read("README.md");
-const SKILL = read("claude/skills/dovindustries-coding-standards/SKILL.md");
+const SKILL = read("standards/checklists/dovindustries-boundaries-guide.md");
 const { version } = JSON.parse(read("package.json"));
 
 const eslintExample = (markdown) =>

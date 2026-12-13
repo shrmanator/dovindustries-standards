@@ -1,15 +1,15 @@
 /**
- * Copies the dovindustries standards into a project's `.claude/` folder, or
- * checks that the copy is current.
+ * Puts the dovindustries standards into a project, or checks that its copy is
+ * current.
  *
- * Files are copied into the repo rather than loaded as a plugin because Claude
- * Code cloud sessions read a repo's `.claude/` folder but not the plugins its
- * settings list.
+ * Files are copied into the repo, rather than installed per machine, so every
+ * agent, every session and CI read the same version from the checkout.
  */
 import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { gateProblems } from "./gate.mjs";
+import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHook, readSettings, withCurrentHook } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
 
@@ -18,8 +18,9 @@ const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards change-size --base <ref> [--max <lines>]
 
-  Copies the dovindustries standards into <project-dir>/.claude/ (default: the
-  current folder) and registers the lint-on-write hook.
+  Puts the dovindustries standards into <project-dir> (default: the current
+  folder): the rules into AGENTS.md, the checklists and hook into
+  .dovindustries/, and the Claude adapter into .claude/ and CLAUDE.md.
 
   --check   Change nothing; exit 1 if the project's copy is out of date or its
             quality gate is missing a check (for CI).
@@ -76,17 +77,26 @@ function settingsOrFail(path) {
 }
 
 /**
- * @typedef {{ projectDir: string, claudeDir: string, settingsPath: string,
- *   expected: Map<string, string> }} Plan
+ * @typedef {{ projectDir: string, settingsPath: string, expected: Map<string, string> }} Plan
  */
 
+/**
+ * The instruction files' problems, failing on markers sync can't safely edit.
+ *
+ * @param {string} projectDir
+ */
+function instructionsOrFail(projectDir) {
+  const { problems, error } = instructionProblems(projectDir);
+  if (error) fail(error);
+  return problems;
+}
+
 /** @param {Plan} plan */
-function check({ projectDir, claudeDir, settingsPath, expected }) {
+function check({ projectDir, settingsPath, expected }) {
   const problems = [
-    ...outdatedFiles(claudeDir, expected).map(([path]) => `out of date: .claude/${path}`),
-    ...staleFiles(claudeDir, expected).map(
-      (path) => `no longer part of the standards: .claude/${path}`,
-    ),
+    ...instructionsOrFail(projectDir),
+    ...outdatedFiles(projectDir, expected).map(([path]) => `out of date: ${path}`),
+    ...staleFiles(projectDir, expected).map((path) => `no longer part of the standards: ${path}`),
   ];
   if (!hasCurrentHook(settingsOrFail(settingsPath))) {
     problems.push("out of date: lint-on-write hook in .claude/settings.json");
@@ -103,17 +113,21 @@ function check({ projectDir, claudeDir, settingsPath, expected }) {
 }
 
 /** @param {Plan} plan */
-function sync({ projectDir, claudeDir, settingsPath, expected }) {
-  const settings = settingsOrFail(settingsPath); // validate before changing anything
-  for (const [path, source] of outdatedFiles(claudeDir, expected)) {
-    mkdirSync(dirname(join(claudeDir, path)), { recursive: true });
-    copyFileSync(source, join(claudeDir, path));
+function sync({ projectDir, settingsPath, expected }) {
+  // Validate everything before changing anything.
+  const settings = settingsOrFail(settingsPath);
+  instructionsOrFail(projectDir);
+  for (const [path, source] of outdatedFiles(projectDir, expected)) {
+    mkdirSync(dirname(join(projectDir, path)), { recursive: true });
+    copyFileSync(source, join(projectDir, path));
   }
-  for (const path of staleFiles(claudeDir, expected)) rmSync(join(claudeDir, path));
+  for (const path of staleFiles(projectDir, expected)) rmSync(join(projectDir, path));
+  writeInstructions(projectDir);
   if (!hasCurrentHook(settings)) {
+    mkdirSync(dirname(settingsPath), { recursive: true });
     writeFileSync(settingsPath, `${JSON.stringify(withCurrentHook(settings), null, 2)}\n`);
   }
-  process.stdout.write(`dovindustries standards v${version} copied into ${claudeDir}\n`);
+  process.stdout.write(`dovindustries standards v${version} added to ${projectDir}\n`);
   const gate = gateProblems(projectDir);
   if (gate.length) process.stdout.write(`\nStill to do:\n${gate.join("\n")}\n`);
 }
@@ -131,11 +145,9 @@ export function runSync(args) {
   }
   assertProject(options.projectDir);
 
-  const claudeDir = join(options.projectDir, ".claude");
   const plan = {
     projectDir: options.projectDir,
-    claudeDir,
-    settingsPath: join(claudeDir, "settings.json"),
+    settingsPath: join(options.projectDir, ".claude", "settings.json"),
     expected: expectedFiles(options.projectDir),
   };
   if (options.check) check(plan);
