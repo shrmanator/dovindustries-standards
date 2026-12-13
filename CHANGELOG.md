@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.3.0
+
+- For every agent, not only Claude: the rules go into a managed section of
+  `AGENTS.md`, the shared files into `.dovindustries/`, and Claude Code gets
+  an `@AGENTS.md` line in `CLAUDE.md`, a skill and the write hook.
+- Security basics in the rules: secrets, untrusted input, server-side
+  authorization, least privilege, checking dependency names.
+- Silenced checks need a reason: disable comments, `@ts-expect-error` and
+  skipped tests. `@ts-ignore`, `@ts-nocheck` and focused tests are banned,
+  and disable comments that no longer do anything are errors (`noSilencing`).
+- TypeScript: `typescriptRules` bans `any` and unused code; `importCycles()`
+  bans circular imports and makes sure the import plugin can read TypeScript.
+- Python: Ruff also catches likely bugs, catch-all exception handlers and
+  swallowed errors, and sorts imports. The gate needs tests, and mypy must
+  check functions without type hints.
+- `gate` command: runs a project's format check, type check, lint and tests.
+- `file-size` command: fails a change that adds or edits a Python file over
+  400 lines of code.
+- Shared CI workflow (`.github/workflows/gate.yml`): `--check`, the size
+  checks and the gate in a few lines of a project's CI.
+- `change-size` counts removed lines at a quarter, and a `large-change` label
+  skips it.
+
+Upgrading from 0.2.0:
+
+- Run sync. It moves the standards' files to the new layout, removes the old
+  copies and replaces the old write hook in `.claude/settings.json`.
+- Python projects: change `extend` in `ruff.toml` to
+  `".dovindustries/ruff.toml"`, and set `check_untyped_defs = true` for mypy.
+- Expect new lint errors: silenced checks without a reason, `any`, unused
+  code and import cycles that went unseen before. Fix them in files you
+  touch.
+- Replace the CI steps with the shared workflow (see the README).
+
 ## 0.2.0
 
 - Quality gate: every project needs a format check, a type check, lint and
