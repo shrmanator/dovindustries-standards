@@ -12,7 +12,7 @@ function npmProject(failing = [], extra = {}) {
   const dir = tempDir();
   const script = (name) =>
     `node -e "require('fs').appendFileSync('log', '${name} ' + process.argv.slice(1).join(' ') + '\\n'); process.exit(${failing.includes(name) ? 1 : 0})"`;
-  const names = ["format:check", "typecheck", "lint", "lint:changed", "test"];
+  const names = ["format:check", "format:changed", "typecheck", "lint", "lint:changed", "test"];
   const scripts = Object.fromEntries(names.map((name) => [name, script(name)]));
   write(dir, { "package.json": JSON.stringify({ scripts }), "tsconfig.json": "{}", ...extra });
   return dir;
@@ -45,9 +45,12 @@ describe("gate", () => {
     assert.match(result.stderr, /failed:\n {2}npm run format:check\n {2}npm run lint\n$/);
   });
 
-  test("runs the lint script it is given, with its arguments", () => {
+  test("runs the format and lint scripts it is given, with their arguments", () => {
     const dir = npmProject();
-    gate(dir, ["--lint", "lint:changed origin/master"]);
+    gate(dir, ["--lint", "lint:changed origin/master", "--format", "format:changed main"]);
+
+    assert.match(log(dir), /^format:changed main$/m);
+    assert.doesNotMatch(log(dir), /^format:check $/m);
 
     assert.match(log(dir), /^lint:changed origin\/master$/m);
     assert.doesNotMatch(log(dir), /^lint $/m);
@@ -68,10 +71,18 @@ describe("gate", () => {
   });
 
   test("rejects arguments it does not know", () => {
-    for (const args of [["--lint"], ["--lint", " "], ["lint"], ["--lint", "a", "b"]]) {
+    const bad = [
+      ["--lint"],
+      ["--lint", " "],
+      ["lint"],
+      ["--lint", "a", "b"],
+      ["--lint", "a", "--lint", "b"],
+      ["--test", "a"],
+    ];
+    for (const args of bad) {
       const result = gate(npmProject(), args);
       assert.equal(result.status, 1, args.join(" "));
-      assert.match(result.stderr, /expected no arguments/);
+      assert.match(result.stderr, /expected --format/);
     }
   });
 });
@@ -102,7 +113,7 @@ describe("gateCommands()", () => {
   });
 
   test("passes lint arguments the way each package manager expects", () => {
-    const lint = (files) => gateCommands(project(files), ["lint:changed", "base"])[1];
+    const lint = (files) => gateCommands(project(files), { lint: ["lint:changed", "base"] })[1];
     assert.deepEqual(lint(npm), ["npm", "run", "lint:changed", "--", "base"]);
     assert.deepEqual(lint({ ...npm, "pnpm-lock.yaml": "" }), [
       "pnpm",

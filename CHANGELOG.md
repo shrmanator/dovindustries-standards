@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2
+
+- `gate --format` and the workflow's `format` setting choose the
+  format-check script, as `--lint` and `lint` already did, so a project with
+  an unformatted backlog can check changed files only.
+- Ruff leaves line length to the formatter, as the JavaScript side does: it
+  wraps code and leaves long strings and comments alone.
+
 ## 0.3.1
 
 - Removed the Claude Code skill. It only listed the checklists, which

@@ -23,11 +23,15 @@ on:
         description: The project's folder within the repository.
         type: string
         default: .
-      lint:
+      format:
         description: >-
-          The lint script and its arguments. $BASE stands for the commit to
-          compare with (a pull request's base, or the commit before a push),
-          for a script that lints only changed files: "lint:changed $BASE".
+          The format-check script and its arguments. $BASE stands for the
+          commit to compare with (a pull request's base, or the commit before a
+          push), for a script that checks only changed files.
+        type: string
+        default: format:check
+      lint:
+        description: The lint script and its arguments, with $BASE as for format.
         type: string
         default: lint
       install:
@@ -107,10 +111,12 @@ jobs:
 
       - name: Quality gate
         env:
+          FORMAT: ${{ inputs.format }}
           LINT: ${{ inputs.lint }}
         run: |
           # A new branch's first push has no commit before it.
           if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
             BASE=HEAD~1
           fi
-          dovindustries-standards gate --lint "${LINT//\$BASE/$BASE}"
+          dovindustries-standards gate \
+            --format "${FORMAT//\$BASE/$BASE}" --lint "${LINT//\$BASE/$BASE}"

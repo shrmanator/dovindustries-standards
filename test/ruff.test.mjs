@@ -32,6 +32,11 @@ test("passes clean code", { skip }, () => {
   assert.deepEqual(ruffCodes(pythonProject(), "ok.py", "def add(a, b):\n    return a + b\n"), []);
 });
 
+test("leaves line length to the formatter", { skip }, () => {
+  const source = `MESSAGE = "${"long text ".repeat(15)}"\n`;
+  assert.deepEqual(ruffCodes(pythonProject(), "long.py", source), []);
+});
+
 test("enforces the shared limits", { skip }, () => {
   const ifs = Array.from({ length: 11 }, (_, i) => `    if x == ${i}:\n        return ${i}`);
   const statements = Array.from({ length: 51 }, (_, i) => `    y${i} = ${i}`);

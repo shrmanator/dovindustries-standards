@@ -36,6 +36,10 @@ select = [
   "UP",      # outdated syntax for the project's Python version (auto-fixable)
 ]
 
+# Line length is the formatter's job, as on the JavaScript side: it wraps
+# code at 100 and leaves long strings and comments alone.
+ignore = ["E501"]
+
 [lint.mccabe]
 max-complexity = 10
 

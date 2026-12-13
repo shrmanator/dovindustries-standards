@@ -46,7 +46,7 @@ instructions.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.3.1
+npx github:shrmanator/dovindustries-standards#v0.3.2
 ```
 
 This puts:
@@ -73,7 +73,7 @@ can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <f
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.3.1
+pnpm add -D github:shrmanator/dovindustries-standards#v0.3.2
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -162,9 +162,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.3.1
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.3.2
     with:
-      version: v0.3.1
+      version: v0.3.2
 ```
 
 It runs, in order:
@@ -179,20 +179,21 @@ It runs, in order:
   edits is over 400 lines of code. Ruff has no rule for file length.
 - `gate`: the project's format check, type check, lint and tests. Every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.3.1 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.3.2 gate`.
 
 Settings, all optional, under `with:`:
 
-| Setting             | Default       | Use                                                                                                                                  |
-| ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `working-directory` | `.`           | The project's folder, if it isn't the repository root.                                                                               |
-| `lint`              | `lint`        | The lint script and its arguments. `$BASE` stands for the commit to compare with, for existing code: `lint:changed $BASE`.           |
-| `install`           | from lockfile | The command that installs dependencies. By default: pnpm, yarn or npm by lockfile, and `requirements-dev.txt` or `requirements.txt`. |
-| `node-version`      | latest LTS    | The Node version.                                                                                                                    |
-| `python-version`    | latest 3.x    | The Python version.                                                                                                                  |
+| Setting             | Default        | Use                                                                                                                                  |
+| ------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `working-directory` | `.`            | The project's folder, if it isn't the repository root.                                                                               |
+| `format`            | `format:check` | The format-check script and its arguments. `$BASE` stands for the commit to compare with, for existing code: `format:changed $BASE`. |
+| `lint`              | `lint`         | The lint script and its arguments, with `$BASE` as for `format`: `lint:changed $BASE`.                                               |
+| `install`           | from lockfile  | The command that installs dependencies. By default: pnpm, yarn or npm by lockfile, and `requirements-dev.txt` or `requirements.txt`. |
+| `node-version`      | latest LTS     | The Node version.                                                                                                                    |
+| `python-version`    | latest 3.x     | The Python version.                                                                                                                  |
 
-For existing code, lint only changed files: new and edited files must be
-clean, and the backlog is fixed as it is touched. A Python project's
+For existing code, check format and lint on changed files only: new and
+edited files must be clean, and the backlog is fixed as it is touched. A Python project's
 dependencies must include its tools: Ruff, the type checker and pytest.
 
 ## Updating a project

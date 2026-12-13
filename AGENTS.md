@@ -2,7 +2,7 @@
 
 This repository is the dovindustries standards themselves, and it follows
 them. The managed section below and `.dovindustries/` are this repo's own
-synced copies: change `standards/`, `hooks/` or `adapters/`, then run
+synced copies: change `standards/` or `hooks/`, then run
 `node scripts/cli.mjs .` to refresh them. CI fails while they are out of date.
 
 <!-- dovindustries-standards:start -->
