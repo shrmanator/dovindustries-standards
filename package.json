@@ -1,0 +1,41 @@
+{
+  "name": "@dovindustries/standards",
+  "version": "0.1.0",
+  "description": "Shared coding standards and automatic checks for dovindustries projects",
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint/index.mjs"
+  },
+  "files": [
+    "claude",
+    "eslint/index.mjs",
+    "ruff",
+    "scripts"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "eslint": ">=9"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
+  },
+  "bin": {
+    "dovindustries-standards": "scripts/sync.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shrmanator/dovindustries-standards.git"
+  },
+  "private": true
+}

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { Linter } from "eslint";
+import { codeBlocks, REPO_ROOT, tempDir } from "./helpers.mjs";
+
+const read = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
+const README = read("README.md");
+const SKILL = read("claude/skills/dovindustries-coding-standards/SKILL.md");
+const { version } = JSON.parse(read("package.json"));
+
+const eslintExample = (markdown) =>
+  codeBlocks(markdown, "js").find((block) => block.includes("boundaries("));
+
+describe("README and skill examples", () => {
+  test("the README and the skill show the same examples", () => {
+    assert.equal(eslintExample(README), eslintExample(SKILL));
+    assert.deepEqual(codeBlocks(README, "toml"), codeBlocks(SKILL, "toml"));
+  });
+
+  test("the ESLint example works as written", async () => {
+    const helper = pathToFileURL(join(REPO_ROOT, "eslint/index.mjs")).href;
+    const file = join(tempDir(), "eslint.config.mjs");
+    writeFileSync(file, eslintExample(README).replace("@dovindustries/standards/eslint", helper));
+    const { default: config } = await import(pathToFileURL(file).href);
+    const errors = (code, filename) =>
+      new Linter().verify(code, config, { filename }).map((problem) => problem.message);
+
+    assert.match(errors("db.auth.getUser();", "app/page.ts").join(), /^auth boundary/);
+    assert.match(errors("const { auth } = db;", "app/page.ts").join(), /^auth boundary/);
+    assert.match(errors('import "example-ai-sdk";', "app/page.ts").join(), /^ai boundary/);
+    assert.deepEqual(errors("db.auth.getUser();", "lib/auth/user.ts"), []);
+    assert.deepEqual(errors('import "example-ai-sdk";', "lib/ai/model.ts"), []);
+  });
+});
+
+describe("versions", () => {
+  test("every version the README tells projects to pin is the current one", () => {
+    const pinned = [...README.matchAll(/dovindustries-standards#v([\d.]+)/g)].map((m) => m[1]);
+
+    assert.ok(pinned.length > 0);
+    assert.deepEqual([...new Set(pinned)], [version]);
+  });
+
+  test("the changelog has an entry for the current version", () => {
+    assert.match(read("CHANGELOG.md"), new RegExp(`^## ${version.replaceAll(".", "\\.")}$`, "m"));
+  });
+});

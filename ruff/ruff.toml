@@ -1,0 +1,35 @@
+# Shared Ruff rules for dovindustries Python projects.
+#
+# Sync copies this file into the project as `.claude/dovindustries-ruff.toml`.
+# The project's own `ruff.toml` extends it and adds the project's boundaries:
+#
+#   extend = ".claude/dovindustries-ruff.toml"
+#
+#   [lint.flake8-tidy-imports.banned-api]
+#   "example_db".msg = "database boundary: database calls belong in app/db/."
+#
+#   [lint.per-file-ignores]
+#   "app/db/**" = ["TID251"]
+#
+# The same limits as the shared ESLint thresholds, where Ruff has a rule for
+# them. Ruff has no file-length rule; the lint-on-write hook checks the 400-line
+# limit instead.
+
+line-length = 100
+
+[lint]
+select = [
+  "F",       # pyflakes: unused imports and variables, undefined names
+  "E", "W",  # pycodestyle
+  "C90",     # complexity, limit 10
+  "PLR0915", # statements per function: the stand-in for function length
+  "T20",     # print() left in code
+  "ERA",     # commented-out code
+  "TID251",  # banned imports: how swappable boundaries are enforced
+]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-statements = 50

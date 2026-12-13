@@ -1,0 +1,129 @@
+/**
+ * Shared ESLint rules for dovindustries TypeScript projects.
+ *
+ * A project spreads `thresholds` into its source-file config and appends the
+ * blocks returned by `boundaries()`. Needs ESLint 9 and nothing else.
+ */
+
+/** Size and shape limits from the coding-standard checklist. */
+export const thresholds = {
+  "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": ["error", { max: 75, skipBlankLines: true, skipComments: true }],
+  complexity: ["error", 10],
+  "no-console": ["error", { allow: ["warn", "error"] }],
+};
+
+const PLUGIN = "dovindustries-boundaries";
+const MODULE_NODES = [
+  "ImportDeclaration",
+  "ExportNamedDeclaration",
+  "ExportAllDeclaration",
+  "ImportExpression",
+  "CallExpression",
+];
+
+/** True when `source` is one of `names` or a subpath of one (`name/...`). */
+function isRestricted(source, names) {
+  return names.some((name) => source === name || source.startsWith(`${name}/`));
+}
+
+/** The literal module specifier of an import, export, `import()` or `require()`. */
+function moduleSource(node) {
+  const isRequire = node.type === "CallExpression" && node.callee.name === "require";
+  const source = isRequire ? node.arguments[0] : node.source;
+  return typeof source?.value === "string" ? source.value : null;
+}
+
+/**
+ * One rule, registered once per boundary under the boundary's own name, so
+ * boundaries never overwrite each other or the project's own rules.
+ */
+const boundaryRule = {
+  meta: {
+    type: "problem",
+    schema: [
+      {
+        type: "object",
+        properties: {
+          imports: { type: "array", items: { type: "string" } },
+          syntax: { type: "array", items: { type: "string" } },
+          message: { type: "string" },
+        },
+        required: ["message"],
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const { imports = [], syntax = [], message } = context.options[0];
+    const report = (node) => context.report({ node, message });
+    const checkModule = (node) => {
+      const source = moduleSource(node);
+      if (source && isRestricted(source, imports)) report(node);
+    };
+    const moduleVisitors = imports.length ? MODULE_NODES.map((type) => [type, checkModule]) : [];
+    const syntaxVisitors = syntax.map((selector) => [selector, report]);
+    return Object.fromEntries([...moduleVisitors, ...syntaxVisitors]);
+  },
+};
+
+/**
+ * @typedef {object} Boundary
+ * @property {string} name        Kebab-case label, e.g. "auth". Prefixes each error.
+ * @property {string[]} files     Globs the boundary applies to (the app source).
+ * @property {string[]} allowIn   Globs of the one place allowed to cross it.
+ * @property {string[]} [imports] Package names only `allowIn` may import (subpaths included).
+ * @property {string[]} [syntax]  AST selectors only `allowIn` may use.
+ * @property {string} message     What to do instead, shown on every violation.
+ */
+
+const isGlobList = (value) =>
+  Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string");
+
+const CHECKS = [
+  [(b) => /^[a-z][a-z0-9-]*$/.test(b.name ?? ""), "`name` must be kebab-case"],
+  [(b) => isGlobList(b.files), "`files` must be a non-empty array of globs"],
+  [(b) => isGlobList(b.allowIn), "`allowIn` must be a non-empty array of globs"],
+  [(b) => typeof b.message === "string", "`message` must be a string"],
+  [(b) => isGlobList(b.imports) || isGlobList(b.syntax), "needs `imports` or `syntax`"],
+];
+
+function validate(boundary, index) {
+  const problems = CHECKS.filter(([passes]) => !passes(boundary ?? {})).map(([, text]) => text);
+  if (problems.length) {
+    const label = JSON.stringify(boundary?.name ?? `#${index}`);
+    throw new Error(`boundaries(): boundary ${label}: ${problems.join("; ")}.`);
+  }
+}
+
+function validateAll(list) {
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error("boundaries(): pass at least one boundary.");
+  }
+  list.forEach(validate);
+  const names = list.map((boundary) => boundary.name);
+  const duplicate = names.find((name, i) => names.indexOf(name) !== i);
+  if (duplicate) throw new Error(`boundaries(): duplicate boundary name "${duplicate}".`);
+}
+
+/**
+ * Builds the config blocks that enforce swappable boundaries: each boundary's
+ * vendor may be reached only from its `allowIn` folder.
+ *
+ * @param {Boundary[]} list
+ */
+export function boundaries(list) {
+  validateAll(list);
+  const plugin = { rules: Object.fromEntries(list.map(({ name }) => [name, boundaryRule])) };
+  return list.map(({ name, files, allowIn, imports, syntax, message }) => ({
+    files,
+    ignores: allowIn,
+    plugins: { [PLUGIN]: plugin },
+    rules: {
+      [`${PLUGIN}/${name}`]: [
+        "error",
+        { imports, syntax, message: `${name} boundary: ${message}` },
+      ],
+    },
+  }));
+}

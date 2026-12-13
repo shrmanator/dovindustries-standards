@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { hasRuff, REPO_ROOT, runScript, tempDir } from "./helpers.mjs";
+
+const HOOK = "claude/hooks/dovindustries-lint-on-write.mjs";
+
+/** Simulates Claude Code calling the hook after writing `file`. */
+function afterWrite(project, file, contents, { env, cwd } = {}) {
+  if (contents !== undefined) writeFileSync(join(project, file), contents);
+  return runScript(HOOK, [], {
+    input: JSON.stringify({ tool_input: { file_path: file } }),
+    env: { CLAUDE_PROJECT_DIR: project, ...env },
+    cwd,
+  });
+}
+
+/** A project whose "ESLint" records each call and exits with `status`. */
+function fakeEslintProject({ status = 0, output = "" } = {}) {
+  const project = tempDir();
+  const bin = join(project, "node_modules/eslint/bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    join(bin, "eslint.js"),
+    `require("fs").appendFileSync(${JSON.stringify(join(project, "calls.log"))}, process.argv[2] + "\\n");\n` +
+      `process.stdout.write(${JSON.stringify(output)});\nprocess.exit(${status});\n`,
+  );
+  writeFileSync(join(bin, "package.json"), '{"type":"commonjs"}');
+  return project;
+}
+
+const eslintCalls = (project) =>
+  existsSync(join(project, "calls.log"))
+    ? readFileSync(join(project, "calls.log"), "utf8").trim().split("\n")
+    : [];
+
+/** A project with real ESLint and the shared thresholds. */
+function realEslintProject() {
+  const project = tempDir();
+  symlinkSync(join(REPO_ROOT, "node_modules"), join(project, "node_modules"), "junction");
+  const helper = pathToFileURL(join(REPO_ROOT, "eslint/index.mjs")).href;
+  writeFileSync(
+    join(project, "eslint.config.mjs"),
+    `import { thresholds } from ${JSON.stringify(helper)};\n` +
+      `export default [{ files: ["**/*.js"], rules: thresholds }];\n`,
+  );
+  return project;
+}
+
+function ruffProject() {
+  const project = tempDir();
+  copyFileSync(join(REPO_ROOT, "ruff/ruff.toml"), join(project, "ruff.toml"));
+  return project;
+}
+
+const pythonLines = (count) =>
+  `${Array.from({ length: count }, (_, i) => `x${i} = ${i}`).join("\n")}\n`;
+
+describe("lint-on-write hook: TypeScript and JavaScript", () => {
+  test("sends every JS and TS file type to ESLint, and nothing else", () => {
+    const project = fakeEslintProject();
+    const scripts = ["a.js", "a.jsx", "a.cjs", "a.mjs", "a.ts", "a.tsx", "a.cts", "a.mts"];
+
+    for (const file of [...scripts, "notes.md", "data.json"]) afterWrite(project, file, "");
+
+    assert.deepEqual(
+      eslintCalls(project).map((path) => path.split(/[/\\]/).pop()),
+      scripts,
+    );
+  });
+
+  test("feeds problems back to the agent with exit code 2", () => {
+    const project = fakeEslintProject({ status: 1, output: "1:1 error no-console" });
+
+    const result = afterWrite(project, "a.ts", "");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Lint problems in a\.ts:\n\n1:1 error no-console/);
+  });
+
+  test("stays silent when ESLint passes or cannot run (config error)", () => {
+    assert.equal(afterWrite(fakeEslintProject({ status: 0 }), "a.ts", "").status, 0);
+    assert.equal(afterWrite(fakeEslintProject({ status: 2 }), "a.ts", "").stderr, "");
+  });
+
+  test("reports a linter that fails without output instead of passing", () => {
+    const result = afterWrite(fakeEslintProject({ status: 1 }), "a.ts", "");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /stopped \(1\)/);
+  });
+
+  test("lints with real ESLint and never edits the file", () => {
+    const project = realEslintProject();
+    const code = 'console.log("x") ;\n';
+
+    const result = afterWrite(project, "bad.js", code);
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /no-console/);
+    assert.equal(readFileSync(join(project, "bad.js"), "utf8"), code);
+  });
+
+  test("skips a project without ESLint installed", () => {
+    assert.equal(afterWrite(tempDir(), "a.js", 'console.log("x");\n').status, 0);
+  });
+});
+
+describe("lint-on-write hook: paths and input", () => {
+  test("resolves a relative path against the project root", () => {
+    const project = fakeEslintProject();
+    mkdirSync(join(project, "src"));
+
+    afterWrite(project, "src/a.ts", "");
+
+    assert.equal(eslintCalls(project)[0], join(project, "src/a.ts"));
+  });
+
+  test("uses the current folder when CLAUDE_PROJECT_DIR is not set", () => {
+    const project = fakeEslintProject({ status: 1, output: "problem" });
+    writeFileSync(join(project, "a.ts"), "");
+    const env = { ...process.env };
+    delete env.CLAUDE_PROJECT_DIR;
+
+    const result = runScript(HOOK, [], {
+      input: JSON.stringify({ tool_input: { file_path: "a.ts" } }),
+      cwd: project,
+      replaceEnv: env,
+    });
+
+    assert.equal(result.status, 2);
+  });
+
+  test("ignores files outside the project", () => {
+    const project = fakeEslintProject({ status: 1, output: "problem" });
+    const outside = join(tempDir(), "elsewhere.ts");
+    writeFileSync(outside, "");
+
+    assert.equal(afterWrite(project, outside).status, 0);
+    assert.deepEqual(eslintCalls(project), []);
+  });
+
+  test("ignores input it cannot parse", () => {
+    assert.equal(runScript(HOOK, [], { input: "not json" }).status, 0);
+  });
+});
+
+describe("lint-on-write hook: Python", () => {
+  test("skips projects without a Ruff config", () => {
+    const result = afterWrite(tempDir(), "a.py", `print("x")\n${pythonLines(500)}`);
+
+    assert.equal(result.status, 0);
+  });
+
+  test("flags a file over 400 lines of code and accepts exactly 400", () => {
+    const project = ruffProject();
+
+    const over = afterWrite(project, "long.py", pythonLines(401));
+
+    assert.equal(over.status, 2);
+    assert.match(over.stderr, /401 lines of code; the limit is 400/);
+    assert.equal(afterWrite(project, "full.py", pythonLines(400)).status, 0);
+  });
+
+  test("leaves blank lines and comments out of the count", () => {
+    const padded = pythonLines(400) + "\n# a comment\n".repeat(50);
+
+    assert.equal(afterWrite(ruffProject(), "padded.py", padded).status, 0);
+  });
+
+  test("reports Ruff problems and never edits the file", { skip: !hasRuff && "no Ruff" }, () => {
+    const project = ruffProject();
+    const code = 'import json\nprint("x")\n';
+
+    const result = afterWrite(project, "bad.py", code);
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /T201/);
+    assert.match(result.stderr, /F401/);
+    assert.equal(readFileSync(join(project, "bad.py"), "utf8"), code);
+  });
+});
