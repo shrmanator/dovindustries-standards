@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -20,7 +21,8 @@ export function tempDir() {
 /** A project's files that give it a complete quality gate. */
 export const GATE_FILES = {
   "package.json": `${JSON.stringify({ scripts: { "format:check": "x", lint: "x", test: "x" } })}\n`,
-  "pyproject.toml": "[tool.ruff]\n\n[tool.mypy]\n",
+  "pyproject.toml":
+    "[tool.ruff]\n\n[tool.mypy]\ncheck_untyped_defs = true\n\n[tool.pytest.ini_options]\n",
 };
 
 /** A temporary folder that looks like a project root, with a complete gate. */
@@ -47,6 +49,52 @@ export function runScript(script, args = [], { input, env, replaceEnv, cwd } = {
     env: replaceEnv ?? { ...process.env, ...env },
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/**
+ * Runs git in `repo` and fails the test if git fails.
+ *
+ * @param {string} repo
+ * @param {...string} args
+ */
+export function git(repo, ...args) {
+  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+}
+
+/**
+ * Writes `files` (path to contents) into `repo`, creating folders.
+ *
+ * @param {string} repo
+ * @param {Record<string, string | Buffer>} files
+ */
+export function write(repo, files) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  }
+}
+
+/**
+ * A repo with a "base" branch holding `before`, and HEAD adding `after`.
+ *
+ * @param {Record<string, string | Buffer>} after
+ * @param {Record<string, string | Buffer>} [before]
+ */
+export function repoWithChange(after, before = { "README.md": "hi\n" }) {
+  const repo = tempDir();
+  git(repo, "init", "-q", "-b", "base");
+  write(repo, before);
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "base");
+  git(repo, "checkout", "-qb", "change");
+  write(repo, after);
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", "change");
+  return repo;
 }
 
 /** The contents of every fenced code block of `language` in `markdown`. */

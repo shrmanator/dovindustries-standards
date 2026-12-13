@@ -87,9 +87,9 @@ know, and the architecture note goes under Details.
 - Every project's gate has four checks: a format check, a type check (where
   the language has one), lint, and tests. In a JavaScript or TypeScript
   project they are the `format:check`, `typecheck`, `lint` and `test` scripts.
-  In a Python project, Ruff covers format and lint, and a mypy or pyright
-  config sets up the type check. The standards' `--check` fails while one is
-  missing.
+  In a Python project, Ruff covers format and lint, pyright or mypy covers
+  types (mypy set to check functions without type hints too), and pytest runs
+  the tests. The standards' `--check` fails while one is missing.
 - Run the gate before saying you are done. Never claim a check passed unless
   you ran it and saw it pass.
 - If the project's gate is missing a check, say so and offer to add it rather

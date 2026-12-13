@@ -50,6 +50,33 @@ test("enforces the shared limits", { skip }, () => {
   }
 });
 
+test("catches likely bugs and swallowed errors", { skip }, () => {
+  const source = [
+    "def add(item, items=[]):",
+    "    items.append(item)",
+    "    return items",
+    "",
+    "",
+    "def load(read):",
+    "    try:",
+    "        return read()",
+    "    except Exception:",
+    "        pass",
+    "",
+    "",
+    "def save(write):",
+    "    try:",
+    "        write()",
+    "    except Exception:",
+    "        return False",
+    "    return True",
+  ].join("\n");
+
+  const codes = ruffCodes(pythonProject(), "bugs.py", `${source}\n`);
+
+  for (const code of ["B006", "S110", "BLE001"]) assert.ok(codes.includes(code), code);
+});
+
 test("needs every ignore comment to name what it ignores, and to still be needed", { skip }, () => {
   const source = "import os  # noqa\nx: int = 'a'  # type: ignore\ny = 2  # noqa: F401\n";
 

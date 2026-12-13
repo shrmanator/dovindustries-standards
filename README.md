@@ -22,7 +22,7 @@ rules go in the project's `AGENTS.md`, and the checklists are plain files.
 | `adapters/claude/`      | What Claude Code needs on top: a skill listing the checklists.                 |
 | `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.             |
 | `ruff/`                 | Shared Ruff config for Python projects.                                        |
-| `scripts/`              | The command: sync, `--check` (copy current, gate complete) and `change-size`.  |
+| `scripts/`              | The command: sync, `--check`, and the `change-size` and `file-size` checks.    |
 
 The core idea is **swappable boundaries**: every outside service (auth,
 database, AI model, email, payments) sits behind one folder, and lint blocks
@@ -131,8 +131,10 @@ Every project's gate has four checks: format, types, lint and tests.
 
 - **JavaScript or TypeScript:** `package.json` scripts named `format:check`,
   `lint` and `test`, plus `typecheck` when there is a `tsconfig.json`.
-- **Python:** a Ruff config (lint and format) and a mypy or pyright config
-  (types).
+- **Python:** a Ruff config (lint and format), a pyright or mypy config
+  (types), and tests (a `tests/` folder or a pytest config). mypy must have
+  `check_untyped_defs = true` or `strict = true`; without one, mypy skips the
+  body of every function that has no type hints.
 
 ### 4. Add the CI checks
 
@@ -145,6 +147,8 @@ Every project's gate has four checks: format, types, lint and tests.
   if: >-
     github.event_name == 'pull_request' &&
     !contains(github.event.pull_request.labels.*.name, 'large-change')
+- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 file-size --base origin/${{ github.base_ref }}
+  if: github.event_name == 'pull_request'
 ```
 
 `--check` fails if the project's copy of the standards is out of date or its
@@ -156,8 +160,8 @@ pull request `large-change` to skip the check.
 
 Run the project's gate in CI as well. For existing code, lint only changed
 files: new and edited files must be clean, and the backlog is fixed as it is
-touched. The Python 400-line limit is checked at write time only, because Ruff
-has no rule for it.
+touched. Ruff has no file-length rule, so `file-size` fails a pull request
+that adds or edits a Python file over 400 lines of code.
 
 ## Updating a project
 

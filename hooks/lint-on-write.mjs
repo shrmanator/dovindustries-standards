@@ -17,8 +17,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { lengthProblem } from "./python-lines.mjs";
 
-const MAX_PYTHON_LINES = 400;
 const TIMEOUT_MS = 50_000;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const projectDir = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
@@ -79,24 +79,10 @@ function hasRuffConfig() {
   return existsSync(pyproject) && readFileSync(pyproject, "utf8").includes("[tool.ruff");
 }
 
-/**
- * Counts lines that are not blank and not `#` comments.
- *
- * @param {string} file
- */
-function codeLines(file) {
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter((line) => line.trim() && !line.trim().startsWith("#")).length;
-}
-
 /** @param {string} file */
 function lintPython(file) {
   if (!hasRuffConfig()) return null;
-  const lines = codeLines(file);
-  const tooLong =
-    lines > MAX_PYTHON_LINES &&
-    `${lines} lines of code; the limit is ${MAX_PYTHON_LINES}. Split by responsibility.`;
+  const tooLong = lengthProblem(readFileSync(file, "utf8"));
   return [run("ruff", ["check", file])?.output, tooLong].filter(Boolean).join("\n\n") || null;
 }
 

@@ -1,47 +1,12 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { parseNumstat } from "../scripts/change-size.mjs";
-import { runScript, tempDir } from "./helpers.mjs";
+import { git, repoWithChange, runScript, tempDir, write } from "./helpers.mjs";
 
 const CLI = "scripts/cli.mjs";
 const lines = (count) => `${Array.from({ length: count }, (_, i) => `line ${i}`).join("\n")}\n`;
-
-function git(repo, ...args) {
-  const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-}
-
-function write(repo, files) {
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(repo, path)), { recursive: true });
-    writeFileSync(join(repo, path), text);
-  }
-}
-
-/**
- * A repo with a "base" branch holding `before`, and HEAD adding `after`.
- *
- * @param {Record<string, string | Buffer>} after
- * @param {Record<string, string | Buffer>} [before]
- */
-function repoWithChange(after, before = { "README.md": "hi\n" }) {
-  const repo = tempDir();
-  git(repo, "init", "-q", "-b", "base");
-  write(repo, before);
-  git(repo, "add", "-A");
-  git(repo, "commit", "-qm", "base");
-  git(repo, "checkout", "-qb", "change");
-  write(repo, after);
-  git(repo, "add", "-A");
-  git(repo, "commit", "-qm", "change");
-  return repo;
-}
 
 const changeSize = (repo, ...args) => runScript(CLI, ["change-size", ...args], { cwd: repo });
 

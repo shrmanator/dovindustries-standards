@@ -1,14 +1,20 @@
 #!/usr/bin/env node
-/** The `dovindustries-standards` command: sync by default, or `change-size`. */
+/** The `dovindustries-standards` command: sync by default, or a named check. */
 import { runChangeSize } from "./change-size.mjs";
+import { runFileSize } from "./file-size.mjs";
 import { runSync } from "./sync.mjs";
 
+const CHECKS = new Map([
+  ["change-size", runChangeSize],
+  ["file-size", runFileSize],
+]);
 const [command, ...rest] = process.argv.slice(2);
+const runCheck = CHECKS.get(command);
 
-if (command === "change-size") {
-  const { status, stdout = "", stderr = "" } = runChangeSize(rest);
+if (runCheck) {
+  const { status, stdout = "", stderr = "" } = runCheck(rest);
   process.stdout.write(stdout);
-  process.stderr.write(stderr ? `dovindustries-standards change-size: ${stderr}` : "");
+  process.stderr.write(stderr ? `dovindustries-standards ${command}: ${stderr}` : "");
   process.exitCode = status;
 } else {
   runSync(process.argv.slice(2));

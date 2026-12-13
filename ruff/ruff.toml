@@ -12,8 +12,8 @@
 #   "app/db/**" = ["TID251"]
 #
 # The same limits as the shared ESLint thresholds, where Ruff has a rule for
-# them. Ruff has no file-length rule; the lint-on-write hook checks the 400-line
-# limit instead.
+# them. Ruff has no file-length rule; the lint-on-write hook and the
+# `file-size` command check the 400-line limit instead.
 
 line-length = 100
 
@@ -29,6 +29,11 @@ select = [
   "PGH003",  # a `type: ignore` must name the error it ignores
   "PGH004",  # a `noqa` must name the rule it ignores
   "RUF100",  # a `noqa` that no longer ignores anything
+  "B",       # bugbear: likely bugs, such as mutable default arguments
+  "BLE001",  # catching every exception
+  "S110",    # an exception caught and silently ignored
+  "I",       # import order (auto-fixable)
+  "UP",      # outdated syntax for the project's Python version (auto-fixable)
 ]
 
 [lint.mccabe]

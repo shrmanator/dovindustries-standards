@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runScript, tempProject } from "./helpers.mjs";
@@ -41,15 +41,37 @@ describe("quality gate", () => {
     assert.equal(runScript(CLI, ["--check", project]).status, 0);
   });
 
-  test("a Python project needs Ruff and a type checker", () => {
+  test("a Python project needs Ruff, a type checker and tests", () => {
     const project = syncedProject("pyproject.toml", { "pyproject.toml": "[project]\n" });
     const result = runScript(CLI, ["--check", project]);
 
     assert.match(result.stderr, /no Ruff config/);
     assert.match(result.stderr, /no type checker config/);
+    assert.match(result.stderr, /no tests/);
     writeFileSync(join(project, "ruff.toml"), "");
-    writeFileSync(join(project, "mypy.ini"), "");
+    writeFileSync(join(project, "pyrightconfig.json"), "{}");
+    mkdirSync(join(project, "tests"));
     assert.equal(runScript(CLI, ["--check", project]).status, 0);
+  });
+
+  test("mypy must check functions without type hints", () => {
+    const base = "[tool.ruff]\n\n[tool.pytest.ini_options]\n\n";
+    const gate = (pyproject, files = {}) =>
+      runScript(CLI, [
+        "--check",
+        syncedProject("pyproject.toml", { "pyproject.toml": base + pyproject, ...files }),
+      ]);
+
+    assert.match(gate("[tool.mypy]\npython_version = 3.12\n").stderr, /check_untyped_defs/);
+    assert.match(
+      gate("[tool.mypy]\n\n[tool.other]\ncheck_untyped_defs = true\n").stderr,
+      /check_untyped_defs/,
+    );
+    assert.equal(gate("[tool.mypy]\ncheck_untyped_defs = true\n").status, 0);
+    assert.equal(gate("[tool.mypy]\nstrict = true\n").status, 0);
+    assert.equal(gate("", { "mypy.ini": "[mypy]\ncheck_untyped_defs = True\n" }).status, 0);
+    assert.equal(gate("", { "setup.cfg": "[mypy]\nstrict = true\n" }).status, 0);
+    assert.match(gate("", { "mypy.ini": "[mypy]\n" }).stderr, /check_untyped_defs/);
   });
 
   test("an unreadable package.json counts as having no scripts, without crashing", () => {
