@@ -56,6 +56,20 @@ know, and the architecture note goes under Details.
 - Don't write links to vendor docs; links go stale. Say to find the vendor's
   official docs instead.
 
+### Security
+
+- No secrets in code, tests, fixtures, logs, commits or chat. Read them from
+  the environment, and never print them.
+- Treat everything from outside the process as untrusted: user input, request
+  data, files, other services' responses. Validate it where it enters.
+- Check authentication and authorization on the server, for every request that
+  reads or changes data. Hiding a button is not access control.
+- Use the least-privileged credential that works. Elevated credentials stay in
+  server-only code.
+- Before adding a dependency, confirm the exact package name is the real one,
+  from the publisher you expect, and still maintained. Look-alike names are a
+  known attack. Name each new dependency in the final report.
+
 ### Size and shape
 
 - Files at most 400 lines, functions at most 75 lines, complexity at most 10,
