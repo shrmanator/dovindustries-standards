@@ -15,8 +15,13 @@ const RUFF_CONFIGS = ["ruff.toml", ".ruff.toml"];
 const TYPE_CHECKER_CONFIGS = ["mypy.ini", ".mypy.ini", "pyrightconfig.json"];
 const TYPE_CHECKER_SECTIONS = /^\[tool\.(mypy|pyright)\]/m;
 
+/** @param {string} path */
 const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 
+/**
+ * @param {string} projectDir
+ * @returns {Record<string, unknown>}
+ */
 function npmScripts(projectDir) {
   try {
     const scripts = JSON.parse(read(join(projectDir, "package.json"))).scripts;
@@ -26,6 +31,7 @@ function npmScripts(projectDir) {
   }
 }
 
+/** @param {string} projectDir */
 function javascriptProblems(projectDir) {
   const scripts = npmScripts(projectDir);
   const required = existsSync(join(projectDir, "tsconfig.json"))
@@ -36,6 +42,7 @@ function javascriptProblems(projectDir) {
     .map((name) => `quality gate: package.json has no "${name}" script`);
 }
 
+/** @param {string} projectDir */
 function pythonProblems(projectDir) {
   const pyproject = read(join(projectDir, "pyproject.toml"));
   const problems = [];
@@ -50,7 +57,12 @@ function pythonProblems(projectDir) {
   return problems;
 }
 
-/** What the project's gate is missing; empty when every check is in place. */
+/**
+ * What the project's gate is missing; empty when every check is in place.
+ *
+ * @param {string} projectDir
+ * @returns {string[]}
+ */
 export function gateProblems(projectDir) {
   return [
     ...(existsSync(join(projectDir, "package.json")) ? javascriptProblems(projectDir) : []),

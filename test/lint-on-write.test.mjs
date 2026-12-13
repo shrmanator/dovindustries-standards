@@ -14,7 +14,14 @@ import { hasRuff, REPO_ROOT, runScript, tempDir } from "./helpers.mjs";
 
 const HOOK = "claude/hooks/dovindustries-lint-on-write.mjs";
 
-/** Simulates Claude Code calling the hook after writing `file`. */
+/**
+ * Simulates Claude Code calling the hook after writing `file`.
+ *
+ * @param {string} project
+ * @param {string} file
+ * @param {string} [contents]
+ * @param {{ env?: NodeJS.ProcessEnv, cwd?: string }} [options]
+ */
 function afterWrite(project, file, contents, { env, cwd } = {}) {
   if (contents !== undefined) writeFileSync(join(project, file), contents);
   return runScript(HOOK, [], {

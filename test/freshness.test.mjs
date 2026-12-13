@@ -6,6 +6,7 @@ import { REPO_ROOT } from "./helpers.mjs";
 
 // Facts a vendor controls go stale, so the shared docs hold only practices that
 // last. Vendor knowledge comes from the vendor's own skill or docs at task time.
+/** @type {Array<[RegExp, string]>} */
 const STALE = [
   [/\b20[12]\d\b/, "a year"],
   [/\bas of\b/i, "an as-of date"],

@@ -29,11 +29,16 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   for details.
 `;
 
+/**
+ * @param {string} message
+ * @returns {never}
+ */
 function fail(message) {
   process.stderr.write(`dovindustries-standards: ${message}\n`);
   process.exit(1);
 }
 
+/** @param {string[]} args */
 function parseArgs(args) {
   const flags = args.filter((arg) => arg.startsWith("-"));
   const unknown = flags.find((flag) => !["--check", "--help"].includes(flag));
@@ -47,6 +52,7 @@ function parseArgs(args) {
   };
 }
 
+/** @param {string} projectDir */
 function assertProject(projectDir) {
   if (!existsSync(projectDir)) fail(`project folder not found: ${projectDir}`);
   if (projectDir === resolve(homedir())) fail("refusing to write into your home folder");
@@ -59,12 +65,22 @@ function assertProject(projectDir) {
   }
 }
 
+/**
+ * @param {string} path
+ * @returns {import("./settings.mjs").Settings}
+ */
 function settingsOrFail(path) {
-  const { settings, error } = readSettings(path);
-  if (error) fail(error);
-  return settings;
+  const result = readSettings(path);
+  if (result.error !== undefined) fail(result.error);
+  return result.settings;
 }
 
+/**
+ * @typedef {{ projectDir: string, claudeDir: string, settingsPath: string,
+ *   expected: Map<string, string> }} Plan
+ */
+
+/** @param {Plan} plan */
 function check({ projectDir, claudeDir, settingsPath, expected }) {
   const problems = [
     ...outdatedFiles(claudeDir, expected).map(([path]) => `out of date: .claude/${path}`),
@@ -86,6 +102,7 @@ function check({ projectDir, claudeDir, settingsPath, expected }) {
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
 }
 
+/** @param {Plan} plan */
 function sync({ projectDir, claudeDir, settingsPath, expected }) {
   const settings = settingsOrFail(settingsPath); // validate before changing anything
   for (const [path, source] of outdatedFiles(claudeDir, expected)) {
@@ -101,7 +118,11 @@ function sync({ projectDir, claudeDir, settingsPath, expected }) {
   if (gate.length) process.stdout.write(`\nStill to do:\n${gate.join("\n")}\n`);
 }
 
-/** Copies the standards into a project, or with --check, verifies them. */
+/**
+ * Copies the standards into a project, or with --check, verifies them.
+ *
+ * @param {string[]} args
+ */
 export function runSync(args) {
   const options = parseArgs(args);
   if (options.help) {

@@ -33,6 +33,11 @@ export function tempProject(marker = "package.json") {
 /**
  * Runs a script in this repo and returns its exit status and output. `env` adds
  * to the current environment; `replaceEnv` replaces it entirely.
+ *
+ * @param {string} script
+ * @param {string[]} [args]
+ * @param {{ input?: string, env?: NodeJS.ProcessEnv, replaceEnv?: NodeJS.ProcessEnv,
+ *   cwd?: string }} [options]
  */
 export function runScript(script, args = [], { input, env, replaceEnv, cwd } = {}) {
   const result = spawnSync("node", [join(REPO_ROOT, script), ...args], {

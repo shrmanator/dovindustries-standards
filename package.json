@@ -16,16 +16,19 @@
     "test": "node --test \"test/*.test.mjs\"",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p . && tsc -p test"
   },
   "peerDependencies": {
     "eslint": ">=9"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@types/node": "^26.6.12",
     "eslint": "^9.39.0",
     "globals": "^17.15.0",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
   },
   "bin": {
     "dovindustries-standards": "scripts/cli.mjs"

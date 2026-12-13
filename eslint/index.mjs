@@ -5,7 +5,11 @@
  * blocks returned by `boundaries()`. Needs ESLint 9 and nothing else.
  */
 
-/** Size and shape limits from the coding-standard checklist. */
+/**
+ * Size and shape limits from the coding-standard checklist.
+ *
+ * @type {import("eslint").Linter.RulesRecord}
+ */
 export const thresholds = {
   "max-lines": ["error", { max: 400, skipBlankLines: true, skipComments: true }],
   "max-lines-per-function": ["error", { max: 75, skipBlankLines: true, skipComments: true }],
@@ -22,12 +26,22 @@ const MODULE_NODES = [
   "CallExpression",
 ];
 
-/** True when `source` is one of `names` or a subpath of one (`name/...`). */
+/**
+ * True when `source` is one of `names` or a subpath of one (`name/...`).
+ *
+ * @param {string} source
+ * @param {string[]} names
+ */
 function isRestricted(source, names) {
   return names.some((name) => source === name || source.startsWith(`${name}/`));
 }
 
-/** The literal module specifier of an import, export, `import()` or `require()`. */
+/**
+ * The literal module specifier of an import, export, `import()` or `require()`.
+ *
+ * @param {any} node An ESTree module or call node.
+ * @returns {string | null}
+ */
 function moduleSource(node) {
   const isRequire = node.type === "CallExpression" && node.callee.name === "require";
   const source = isRequire ? node.arguments[0] : node.source;
@@ -37,6 +51,8 @@ function moduleSource(node) {
 /**
  * One rule, registered once per boundary under the boundary's own name, so
  * boundaries never overwrite each other or the project's own rules.
+ *
+ * @type {import("eslint").Rule.RuleModule}
  */
 const boundaryRule = {
   meta: {
@@ -55,8 +71,11 @@ const boundaryRule = {
     ],
   },
   create(context) {
+    /** @type {{ imports?: string[], syntax?: string[], message: string }} */
     const { imports = [], syntax = [], message } = context.options[0];
+    /** @param {import("estree").Node} node */
     const report = (node) => context.report({ node, message });
+    /** @param {import("estree").Node} node */
     const checkModule = (node) => {
       const source = moduleSource(node);
       if (source && isRestricted(source, imports)) report(node);
@@ -77,9 +96,15 @@ const boundaryRule = {
  * @property {string} message     What to do instead, shown on every violation.
  */
 
+/** @param {unknown} value */
 const isGlobList = (value) =>
   Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === "string");
 
+/**
+ * Each check takes the raw, unvalidated boundary object.
+ *
+ * @type {Array<[(boundary: Record<string, any>) => boolean, string]>}
+ */
 const CHECKS = [
   [(b) => /^[a-z][a-z0-9-]*$/.test(b.name ?? ""), "`name` must be kebab-case"],
   [(b) => isGlobList(b.files), "`files` must be a non-empty array of globs"],
@@ -88,14 +113,23 @@ const CHECKS = [
   [(b) => isGlobList(b.imports) || isGlobList(b.syntax), "needs `imports` or `syntax`"],
 ];
 
+/**
+ * @param {unknown} boundary
+ * @param {number} index
+ */
 function validate(boundary, index) {
-  const problems = CHECKS.filter(([passes]) => !passes(boundary ?? {})).map(([, text]) => text);
+  const raw = /** @type {Record<string, any>} */ (boundary ?? {});
+  const problems = CHECKS.filter(([passes]) => !passes(raw)).map(([, text]) => text);
   if (problems.length) {
-    const label = JSON.stringify(boundary?.name ?? `#${index}`);
+    const label = JSON.stringify(raw.name ?? `#${index}`);
     throw new Error(`boundaries(): boundary ${label}: ${problems.join("; ")}.`);
   }
 }
 
+/**
+ * @param {unknown} list
+ * @returns {asserts list is Boundary[]}
+ */
 function validateAll(list) {
   if (!Array.isArray(list) || list.length === 0) {
     throw new Error("boundaries(): pass at least one boundary.");

@@ -24,7 +24,12 @@ function write(repo, files) {
   }
 }
 
-/** A repo with a "base" branch holding `before`, and HEAD adding `after`. */
+/**
+ * A repo with a "base" branch holding `before`, and HEAD adding `after`.
+ *
+ * @param {Record<string, string | Buffer>} after
+ * @param {Record<string, string | Buffer>} [before]
+ */
 function repoWithChange(after, before = { "README.md": "hi\n" }) {
   const repo = tempDir();
   git(repo, "init", "-q", "-b", "base");

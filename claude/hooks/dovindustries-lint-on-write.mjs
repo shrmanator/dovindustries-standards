@@ -18,6 +18,7 @@ const TIMEOUT_MS = 50_000;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 const projectDir = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 
+/** @returns {string | null} The path of the file the agent wrote. */
 function readFilePath() {
   try {
     return JSON.parse(readFileSync(0, "utf8"))?.tool_input?.file_path ?? null;
@@ -26,7 +27,13 @@ function readFilePath() {
   }
 }
 
-/** Runs a linter. Returns null when it passes or is not installed. */
+/**
+ * Runs a linter. Returns null when it passes or is not installed.
+ *
+ * @param {string} command
+ * @param {string[]} args
+ * @returns {{ status: number | null, output: string } | null}
+ */
 function run(command, args) {
   try {
     execFileSync(command, args, {
@@ -36,7 +43,11 @@ function run(command, args) {
       timeout: TIMEOUT_MS,
     });
     return null;
-  } catch (error) {
+  } catch (caught) {
+    const error =
+      /** @type {NodeJS.ErrnoException & import("node:child_process").SpawnSyncReturns<string>} */ (
+        caught
+      );
     if (error.code === "ENOENT") return null;
     const output = `${error.stdout ?? ""}${error.stderr ?? ""}`.trim();
     return {
@@ -46,6 +57,7 @@ function run(command, args) {
   }
 }
 
+/** @param {string} file */
 function lintScript(file) {
   const eslint = join(projectDir, "node_modules/eslint/bin/eslint.js");
   if (!existsSync(eslint)) return null;
@@ -62,13 +74,18 @@ function hasRuffConfig() {
   return existsSync(pyproject) && readFileSync(pyproject, "utf8").includes("[tool.ruff");
 }
 
-/** Counts lines that are not blank and not `#` comments. */
+/**
+ * Counts lines that are not blank and not `#` comments.
+ *
+ * @param {string} file
+ */
 function codeLines(file) {
   return readFileSync(file, "utf8")
     .split("\n")
     .filter((line) => line.trim() && !line.trim().startsWith("#")).length;
 }
 
+/** @param {string} file */
 function lintPython(file) {
   if (!hasRuffConfig()) return null;
   const lines = codeLines(file);
@@ -78,12 +95,17 @@ function lintPython(file) {
   return [run("ruff", ["check", file])?.output, tooLong].filter(Boolean).join("\n\n") || null;
 }
 
+/**
+ * @param {string} file
+ * @returns {string | null}
+ */
 function lint(file) {
   if (SCRIPT_FILE.test(file)) return lintScript(file);
   if (file.endsWith(".py")) return lintPython(file);
   return null;
 }
 
+/** @param {string} file */
 function isInsideProject(file) {
   const path = relative(projectDir, file);
   return existsSync(file) && path !== "" && !path.startsWith("..") && !isAbsolute(path);
@@ -93,7 +115,7 @@ const filePath = readFilePath();
 const file = filePath ? resolve(projectDir, filePath) : null;
 const problems = file && isInsideProject(file) ? lint(file) : null;
 
-if (problems) {
+if (file && problems) {
   process.stderr.write(
     `Lint problems in ${relative(projectDir, file)}:\n\n${problems}\n\n` +
       "These are the dovindustries standards. Fix them now, not at review.\n",

@@ -23,8 +23,13 @@ const PYTHON_MARKERS = [
 export const RUFF_COPY = "dovindustries-ruff.toml";
 export const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
+/** @param {string} path */
 const toPosix = (path) => path.split(sep).join("/");
 
+/**
+ * @param {string} dir
+ * @returns {string[]}
+ */
 function listFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -33,13 +38,20 @@ function listFiles(dir) {
   });
 }
 
+/** @param {string} path */
 const isManaged = (path) => path.split("/").some((part) => part.startsWith("dovindustries-"));
 
+/** @param {string} projectDir */
 export function isPythonProject(projectDir) {
   return PYTHON_MARKERS.some((marker) => existsSync(join(projectDir, marker)));
 }
 
-/** Map of path inside `.claude/` (posix) to the source file it is copied from. */
+/**
+ * Map of path inside `.claude/` (posix) to the source file it is copied from.
+ *
+ * @param {string} projectDir
+ * @returns {Map<string, string>}
+ */
 export function expectedFiles(projectDir) {
   const files = new Map(
     listFiles(CLAUDE_SOURCE).map((path) => [toPosix(relative(CLAUDE_SOURCE, path)), path]),
@@ -49,8 +61,15 @@ export function expectedFiles(projectDir) {
 }
 
 /** Compares text the way git stores it, so CRLF checkouts are not "changed". */
+/** @param {string} path */
 const normalized = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
 
+/**
+ * Expected files whose copy in the project is missing or different.
+ *
+ * @param {string} claudeDir
+ * @param {Map<string, string>} expected
+ */
 export function outdatedFiles(claudeDir, expected) {
   return [...expected].filter(([path, source]) => {
     const copy = join(claudeDir, path);
@@ -58,7 +77,12 @@ export function outdatedFiles(claudeDir, expected) {
   });
 }
 
-/** Managed files in the project that are no longer part of the standards. */
+/**
+ * Managed files in the project that are no longer part of the standards.
+ *
+ * @param {string} claudeDir
+ * @param {Map<string, string>} expected
+ */
 export function staleFiles(claudeDir, expected) {
   return listFiles(claudeDir)
     .map((path) => toPosix(relative(claudeDir, path)))

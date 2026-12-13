@@ -27,6 +27,17 @@ export const USAGE = `Usage: dovindustries-standards change-size --base <ref> [-
   linguist-generated in .gitattributes, or the standards' copied files.
 `;
 
+/**
+ * @typedef {{ path: string, lines: number }} FileChange
+ * @typedef {{ base: string, max: number }} Options
+ * @typedef {{ status: number, stdout?: string, stderr?: string }} Outcome
+ */
+
+/**
+ * @param {string[]} args
+ * @param {string} [input]
+ * @returns {{ output: string, error?: undefined } | { error: string, output?: undefined }}
+ */
 function git(args, input) {
   const result = spawnSync("git", args, { encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
   if (result.error) return { error: `could not run git (${result.error.message})` };
@@ -34,7 +45,12 @@ function git(args, input) {
   return { output: result.stdout };
 }
 
+/**
+ * @param {string[]} args
+ * @returns {Options | { help: true } | { error: string }}
+ */
 export function parseArgs(args) {
+  /** @type {{ base?: string, max: number }} */
   const options = { max: DEFAULT_MAX };
   for (let i = 0; i < args.length; i += 2) {
     const [flag, value] = [args[i], args[i + 1]];
@@ -48,15 +64,19 @@ export function parseArgs(args) {
   if (!Number.isInteger(options.max) || options.max < 1) {
     return { error: "--max must be a whole number above 0" };
   }
-  return options;
+  return { base: options.base, max: options.max };
 }
 
 /**
  * Parses `git diff --numstat -z`. A rename is "added\tremoved\t" followed by
  * the old and new paths as two more NUL-separated fields.
+ *
+ * @param {string} output
+ * @returns {FileChange[]}
  */
 export function parseNumstat(output) {
   const fields = output.split("\0");
+  /** @type {FileChange[]} */
   const files = [];
   for (let i = 0; i < fields.length; i++) {
     if (!fields[i]) continue;
@@ -68,17 +88,23 @@ export function parseNumstat(output) {
   return files;
 }
 
+/** @param {string} path */
 const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
+/** @param {string} path */
 const isStandardsCopy = (path) => path.startsWith(".claude/") && path.includes("dovindustries-");
 
+/**
+ * The paths git marks `linguist-generated`, from `.gitattributes`.
+ *
+ * @param {string[]} paths
+ * @returns {{ set: Set<string>, error?: undefined } | { error: string, set?: undefined }}
+ */
 function generatedPaths(paths) {
   if (!paths.length) return { set: new Set() };
-  const { output, error } = git(
-    ["check-attr", "-z", "--stdin", "linguist-generated"],
-    paths.join("\0"),
-  );
-  if (error) return { error };
-  const fields = output.split("\0");
+  const attrs = git(["check-attr", "-z", "--stdin", "linguist-generated"], paths.join("\0"));
+  if (attrs.error !== undefined) return { error: attrs.error };
+  const fields = attrs.output.split("\0");
+  /** @type {Set<string>} */
   const set = new Set();
   for (let i = 0; i + 2 < fields.length; i += 3) {
     if (["set", "true"].includes(fields[i + 2])) set.add(fields[i]);
@@ -86,15 +112,23 @@ function generatedPaths(paths) {
   return { set };
 }
 
-/** Counted and skipped files for the change from `base` to HEAD. */
+/**
+ * Counted and skipped files for the change from `base` to HEAD.
+ *
+ * @param {string} base
+ * @returns {{ counted: FileChange[], skipped: FileChange[], total: number, error?: undefined }
+ *   | { error: string }}
+ */
 export function measure(base) {
   const diff = git(["diff", "--numstat", "-z", "-M", `${base}...HEAD`]);
-  if (diff.error) return { error: diff.error };
+  if (diff.error !== undefined) return { error: diff.error };
   const files = parseNumstat(diff.output);
   const generated = generatedPaths(files.map((file) => file.path));
-  if (generated.error) return { error: generated.error };
+  if (generated.error !== undefined) return { error: generated.error };
+  const generatedSet = generated.set;
+  /** @param {string} path */
   const skip = (path) =>
-    LOCKFILES.has(baseName(path)) || isStandardsCopy(path) || generated.set.has(path);
+    LOCKFILES.has(baseName(path)) || isStandardsCopy(path) || generatedSet.has(path);
   const counted = files.filter((file) => !skip(file.path));
   return {
     counted,
@@ -103,6 +137,10 @@ export function measure(base) {
   };
 }
 
+/**
+ * @param {{ counted: FileChange[], total: number }} result
+ * @param {number} max
+ */
 function report({ counted, total }, max) {
   const largest = [...counted]
     .sort((a, b) => b.lines - a.lines)
@@ -112,13 +150,18 @@ function report({ counted, total }, max) {
   return `${total} lines changed (limit ${max}). Largest files:\n${largest}`;
 }
 
-/** Runs the command; returns the exit status and what to print. */
+/**
+ * Runs the command; returns the exit status and what to print.
+ *
+ * @param {string[]} args
+ * @returns {Outcome}
+ */
 export function runChangeSize(args) {
   const options = parseArgs(args);
-  if (options.help) return { status: 0, stdout: USAGE };
-  if (options.error) return { status: 1, stderr: `${options.error}\n\n${USAGE}` };
+  if ("help" in options) return { status: 0, stdout: USAGE };
+  if ("error" in options) return { status: 1, stderr: `${options.error}\n\n${USAGE}` };
   const result = measure(options.base);
-  if (result.error) return { status: 1, stderr: `${result.error}\n` };
+  if (result.error !== undefined) return { status: 1, stderr: `${result.error}\n` };
   if (result.total <= options.max) {
     return { status: 0, stdout: `${result.total} lines changed (limit ${options.max}). OK.\n` };
   }
