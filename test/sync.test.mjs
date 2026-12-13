@@ -28,7 +28,7 @@ function synced() {
 }
 
 describe("sync", () => {
-  test("adds the rules, checklists, hook and Claude adapter, and registers the hook", () => {
+  test("adds the rules, checklists and hook, and registers the hook", () => {
     const project = synced();
 
     for (const file of [
@@ -37,10 +37,10 @@ describe("sync", () => {
       CHECKLIST,
       ".dovindustries/checklists/dovindustries-boundaries-guide.md",
       ".dovindustries/hooks/lint-on-write.mjs",
-      ".claude/skills/dovindustries-coding-standards/SKILL.md",
     ]) {
       assert.ok(existsSync(join(project, file)), file);
     }
+    assert.ok(!existsSync(join(project, ".claude/skills")), "adds no agent-only skill");
     assert.deepEqual(commands(project), [HOOK_COMMAND]);
   });
 
@@ -78,11 +78,16 @@ describe("sync", () => {
     const project = synced();
     mkdirSync(join(project, ".claude/rules"), { recursive: true });
     writeFileSync(join(project, ".claude/rules/dovindustries-coding-rules.md"), "old layout");
+    const oldSkill = ".claude/skills/dovindustries-coding-standards/SKILL.md";
+    mkdirSync(join(project, ".claude/skills/dovindustries-coding-standards"), { recursive: true });
+    writeFileSync(join(project, oldSkill), "removed in 0.3.1");
     writeFileSync(join(project, ".dovindustries/checklists/retired.md"), "old");
     writeFileSync(join(project, ".claude/rules/project-notes.md"), "ours");
 
     runScript(SYNC, [project]);
 
+    assert.ok(!existsSync(join(project, ".claude/skills/dovindustries-coding-standards")));
+    assert.ok(existsSync(join(project, ".claude/skills")), "an empty folder of the project's stays");
     assert.ok(!existsSync(join(project, ".claude/rules/dovindustries-coding-rules.md")));
     assert.ok(!existsSync(join(project, ".dovindustries/checklists/retired.md")));
     assert.ok(existsSync(join(project, ".claude/rules/project-notes.md")));

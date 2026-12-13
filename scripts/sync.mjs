@@ -5,9 +5,17 @@
  * Files are copied into the repo, rather than installed per machine, so every
  * agent, every session and CI read the same version from the checkout.
  */
-import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { gateProblems } from "./gate.mjs";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHook, readSettings, withCurrentHook } from "./settings.mjs";
@@ -16,18 +24,21 @@ import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.m
 const SYNC_COMMAND = `npx github:shrmanator/dovindustries-standards#v${version}`;
 const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
+       dovindustries-standards gate [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
+       dovindustries-standards file-size --base <ref>
 
   Puts the dovindustries standards into <project-dir> (default: the current
   folder): the rules into AGENTS.md, the checklists and hook into
-  .dovindustries/, and the Claude adapter into .claude/ and CLAUDE.md.
+  .dovindustries/, an "@AGENTS.md" line into CLAUDE.md (Claude Code does
+  not read AGENTS.md when a CLAUDE.md exists), and the write hook into
+  .claude/settings.json.
 
   --check   Change nothing; exit 1 if the project's copy is out of date or its
             quality gate is missing a check (for CI).
   --help    Show this message.
 
-  change-size fails if a change is too big to review well. Run it with --help
-  for details.
+  Run gate, change-size or file-size with --help for details.
 `;
 
 /**
@@ -112,6 +123,21 @@ function check({ projectDir, settingsPath, expected }) {
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
 }
 
+/**
+ * Removes a file, then each folder above it that is left empty and named
+ * like one of the standards' own (`dovindustries-...`).
+ *
+ * @param {string} file
+ */
+function removeWithEmptyFolders(file) {
+  rmSync(file);
+  let dir = dirname(file);
+  while (basename(dir).startsWith("dovindustries-") && readdirSync(dir).length === 0) {
+    rmSync(dir, { recursive: true });
+    dir = dirname(dir);
+  }
+}
+
 /** @param {Plan} plan */
 function sync({ projectDir, settingsPath, expected }) {
   // Validate everything before changing anything.
@@ -121,7 +147,8 @@ function sync({ projectDir, settingsPath, expected }) {
     mkdirSync(dirname(join(projectDir, path)), { recursive: true });
     copyFileSync(source, join(projectDir, path));
   }
-  for (const path of staleFiles(projectDir, expected)) rmSync(join(projectDir, path));
+  for (const path of staleFiles(projectDir, expected))
+    removeWithEmptyFolders(join(projectDir, path));
   writeInstructions(projectDir);
   if (!hasCurrentHook(settings)) {
     mkdirSync(dirname(settingsPath), { recursive: true });

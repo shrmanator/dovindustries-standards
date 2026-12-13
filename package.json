@@ -1,13 +1,12 @@
 {
   "name": "@dovindustries/standards",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shared coding standards and automatic checks for dovindustries projects",
   "type": "module",
   "exports": {
     "./eslint": "./eslint/index.mjs"
   },
   "files": [
-    "adapters",
     "eslint",
     "hooks",
     "ruff",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Removed the Claude Code skill. It only listed the checklists, which
+  `AGENTS.md` already points every agent to. Sync deletes it from projects.
+- Kept the `@AGENTS.md` line in `CLAUDE.md`: Claude Code does not read
+  `AGENTS.md` when a `CLAUDE.md` exists, and this line is its documented fix.
+
 ## 0.3.0
 
 - For every agent, not only Claude: the rules go into a managed section of

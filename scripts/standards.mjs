@@ -3,9 +3,8 @@
  * copy matches.
  *
  * Shared files go in `.dovindustries/`, where every agent and person can read
- * them. Each agent's own files (an adapter) go where that agent looks, under a
- * `dovindustries-` name. Sync owns everything in `.dovindustries/` and every
- * `dovindustries-` path in an adapter folder, and nothing else.
+ * them. Sync owns everything in that folder, and nothing else except the
+ * `dovindustries-` files older versions put in `.claude/`, which it removes.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -22,8 +21,8 @@ const PYTHON_MARKERS = [
 
 /** Where the shared files go in a project. */
 export const SHARED_DIR = ".dovindustries";
-/** Folders that adapters write into, as [source folder, project folder]. */
-const ADAPTERS = [["adapters/claude", ".claude"]];
+/** Older versions also wrote `dovindustries-` files here; sync removes them. */
+const LEGACY_DIR = ".claude";
 
 export const RULES_SOURCE = join(ROOT, "standards", "rules.md");
 export const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -70,7 +69,6 @@ export function expectedFiles(projectDir) {
   const files = new Map([
     ...mirror("standards/checklists", `${SHARED_DIR}/checklists`),
     ...mirror("hooks", `${SHARED_DIR}/hooks`),
-    ...ADAPTERS.flatMap(([source, target]) => mirror(source, target)),
   ]);
   if (isPythonProject(projectDir)) {
     files.set(`${SHARED_DIR}/ruff.toml`, join(ROOT, "ruff/ruff.toml"));
@@ -85,7 +83,7 @@ export function expectedFiles(projectDir) {
  */
 const isManaged = (path) =>
   path.startsWith(`${SHARED_DIR}/`) ||
-  (ADAPTERS.some(([, target]) => path.startsWith(`${target}/`)) &&
+  (path.startsWith(`${LEGACY_DIR}/`) &&
     path.split("/").some((part) => part.startsWith("dovindustries-")));
 
 /**
@@ -115,8 +113,7 @@ export function outdatedFiles(projectDir, expected) {
  * @param {Map<string, string>} expected
  */
 export function staleFiles(projectDir, expected) {
-  const roots = [SHARED_DIR, ...ADAPTERS.map(([, target]) => target)];
-  return roots
+  return [SHARED_DIR, LEGACY_DIR]
     .flatMap((root) => listFiles(join(projectDir, root)))
     .map((path) => toPosix(relative(projectDir, path)))
     .filter((path) => isManaged(path) && !expected.has(path));

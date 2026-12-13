@@ -19,7 +19,6 @@ rules go in the project's `AGENTS.md`, and the checklists are plain files.
 | `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report.      |
 | `standards/checklists/` | The detailed checklists, and how to add a boundary.                                 |
 | `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.           |
-| `adapters/claude/`      | What Claude Code needs on top: a skill listing the checklists.                      |
 | `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.                  |
 | `ruff/`                 | Shared Ruff config for Python projects.                                             |
 | `scripts/`              | The command: sync, `--check`, `gate`, and the `change-size` and `file-size` checks. |
@@ -47,7 +46,7 @@ instructions.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.3.0
+npx github:shrmanator/dovindustries-standards#v0.3.1
 ```
 
 This puts:
@@ -57,9 +56,11 @@ This puts:
   the markers.
 - **The checklists, write hook and shared Ruff config** (Python projects) in
   `.dovindustries/`. Sync owns that folder.
-- **The Claude Code adapter:** an `@AGENTS.md` line in `CLAUDE.md`, so Claude
-  reads the rules too, a skill in `.claude/skills/`, and the write hook in
-  `.claude/settings.json`, keeping any settings already there.
+- **An `@AGENTS.md` line in `CLAUDE.md`**, creating the file if needed. Most
+  agents read `AGENTS.md` on their own; Claude Code doesn't when a
+  `CLAUDE.md` exists, and this line is its own documented fix.
+- **The write hook in `.claude/settings.json`**, keeping any settings already
+  there, so Claude Code lints each file as it is written.
 
 Commit the result. If the project has its own write hook that lints, remove it
 so files aren't linted twice.
@@ -72,7 +73,7 @@ can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <f
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.3.0
+pnpm add -D github:shrmanator/dovindustries-standards#v0.3.1
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -161,9 +162,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.3.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.3.1
     with:
-      version: v0.3.0
+      version: v0.3.1
 ```
 
 It runs, in order:
@@ -178,7 +179,7 @@ It runs, in order:
   edits is over 400 lines of code. Ruff has no rule for file length.
 - `gate`: the project's format check, type check, lint and tests. Every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.3.0 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.3.1 gate`.
 
 Settings, all optional, under `with:`:
 

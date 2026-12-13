@@ -23,7 +23,7 @@ const STALE = [
 const VENDORS =
   /\b(Next\.js|Supabase|Vercel|shadcn|Tailwind|Safari|iOS|iPadOS|Android|Gemini|Radix|Zod|Framer|Lordicon|Lottie|Figma|Postgres|PostgreSQL|React|Apple|WWDC|Material Design|Playwright)\b/;
 
-const DOC_DIRS = ["standards", "adapters"].map((dir) => join(REPO_ROOT, dir));
+const DOC_DIRS = ["standards"].map((dir) => join(REPO_ROOT, dir));
 const docFiles = () => DOC_DIRS.flatMap(markdownFiles);
 
 function markdownFiles(dir) {
