@@ -159,6 +159,8 @@ name: dovindustries
 
 on:
   pull_request:
+    # labeled/unlabeled: adding or removing the large-change label re-runs the size check.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
 
