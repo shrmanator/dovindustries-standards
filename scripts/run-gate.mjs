@@ -30,6 +30,15 @@ const OPTIONS = new Map([
   ["--lint", "lint"],
 ]);
 
+/**
+ * On Windows these are .cmd scripts, which only the command shell can start.
+ * The gate passes the shell one finished string of plain words, so nothing in
+ * it can read as shell syntax.
+ */
+const PACKAGE_MANAGERS = new Set(["npm", "pnpm", "yarn"]);
+// Script names and their arguments, such as a commit or a branch.
+const PLAIN_WORD = /^[\w.:/@=+-]+$/;
+
 /** Lockfile to package manager; npm when there is neither. */
 const LOCKFILES = [
   ["pnpm-lock.yaml", "pnpm"],
@@ -82,15 +91,34 @@ export function gateCommands(projectDir, scripts = {}) {
 }
 
 /**
+ * How to start a command: directly, or on Windows a package manager through
+ * the shell, as one string. Node warns against giving the shell a list of
+ * arguments, which it joins without escaping.
+ *
+ * @param {string[]} command
+ * @param {NodeJS.Platform} [platform]
+ * @returns {{ file: string, args: string[], shell: boolean }}
+ */
+export function howToStart([program, ...args], platform = process.platform) {
+  return platform === "win32" && PACKAGE_MANAGERS.has(program)
+    ? { file: [program, ...args].join(" "), args: [], shell: true }
+    : { file: program, args, shell: false };
+}
+
+/**
  * Runs one command with its output shown; true when it fails.
  *
  * @param {string[]} command
  * @param {string} projectDir
  */
-function fails([program, ...args], projectDir) {
-  process.stdout.write(`\n$ ${[program, ...args].join(" ")}\n`);
-  const result = spawnSync(program, args, { cwd: projectDir, stdio: "inherit" });
-  if (result.error) process.stderr.write(`could not run ${program}: ${result.error.message}\n`);
+function fails(command, projectDir) {
+  process.stdout.write(`\n$ ${command.join(" ")}\n`);
+  const { file, args, shell } = howToStart(command);
+  const options = { cwd: projectDir, stdio: /** @type {const} */ ("inherit") };
+  const result = shell
+    ? spawnSync(file, { ...options, shell: true })
+    : spawnSync(file, args, options);
+  if (result.error) process.stderr.write(`could not run ${command[0]}: ${result.error.message}\n`);
   return result.status !== 0;
 }
 
@@ -130,6 +158,9 @@ export function runGate(args, projectDir = process.cwd()) {
   if (missing.length) return { status: 1, stderr: `${missing.join("\n")}\n` };
   const commands = gateCommands(projectDir, options.scripts);
   if (!commands.length) return { status: 1, stderr: "no package.json or Python project here\n" };
+  // Checked on every platform, so a gate that runs on one runs on all.
+  const unsafe = commands.flat().find((word) => !PLAIN_WORD.test(word));
+  if (unsafe) return { status: 1, stderr: `not a plain word: ${unsafe}\n\n${USAGE}` };
   const failed = commands.filter((command) => fails(command, projectDir));
   if (failed.length) {
     return { status: 1, stderr: `failed:\n${failed.map((c) => `  ${c.join(" ")}`).join("\n")}\n` };

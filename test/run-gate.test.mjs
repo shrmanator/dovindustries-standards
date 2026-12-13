@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { gateCommands } from "../scripts/run-gate.mjs";
+import { gateCommands, howToStart } from "../scripts/run-gate.mjs";
 import { GATE_FILES, runScript, tempDir, write } from "./helpers.mjs";
 
 const CLI = "scripts/cli.mjs";
@@ -54,6 +54,15 @@ describe("gate", () => {
 
     assert.match(log(dir), /^lint:changed origin\/master$/m);
     assert.doesNotMatch(log(dir), /^lint $/m);
+  });
+
+  test("refuses an argument that isn't a plain word, before running anything", () => {
+    const dir = npmProject();
+    const result = gate(dir, ["--lint", "lint:changed main&calc"]);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /not a plain word: main&calc/);
+    assert.equal(log(dir), "");
   });
 
   test("refuses to run a gate that is missing a check", () => {
@@ -131,5 +140,31 @@ describe("gateCommands()", () => {
 
     assert.deepEqual(python(mypy), expected("mypy ."));
     assert.deepEqual(python({ ...mypy, "pyrightconfig.json": "{}" }), expected("pyright"));
+  });
+});
+
+describe("starting a command", () => {
+  test("on Windows, starts a package manager through its shell, as one string", () => {
+    // npm, pnpm and yarn are .cmd scripts there, which only cmd.exe can start.
+    for (const manager of ["npm", "pnpm", "yarn"]) {
+      assert.deepEqual(howToStart([manager, "run", "lint:changed", "main"], "win32"), {
+        file: `${manager} run lint:changed main`,
+        args: [],
+        shell: true,
+      });
+    }
+  });
+
+  test("starts everything else directly, with no shell", () => {
+    assert.deepEqual(howToStart(["npm", "run", "lint"], "linux"), {
+      file: "npm",
+      args: ["run", "lint"],
+      shell: false,
+    });
+    assert.deepEqual(howToStart(["python3", "-m", "pytest"], "win32"), {
+      file: "python3",
+      args: ["-m", "pytest"],
+      shell: false,
+    });
   });
 });

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+- The gate runs on Windows. npm, pnpm and yarn are `.cmd` scripts there,
+  which Node can only start through the command shell, so the gate now starts
+  them that way, as one string. It refuses any script name or argument that
+  isn't a plain word (letters, digits and `. : / @ = + - _`), on every
+  platform, so nothing it passes can read as shell syntax. CI runs the gate's
+  tests on Windows.
+
 ## 0.5.0
 
 - `setup`: syncs the standards, then adds what the project's gate and CI are
