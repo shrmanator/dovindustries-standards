@@ -17,9 +17,23 @@ jobs:
       version: ${{ github.event.pull_request.head.sha || github.sha }}
       install: npm ci && pip install ruff # the tests run Ruff
 
+  # Projects run the gate on Windows too, where npm, pnpm and yarn are .cmd
+  # scripts. These tests start real npm scripts, so only Windows can show it.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: pip install ruff # the test helpers require Ruff in CI
+      - run: node --test test/run-gate.test.mjs
+
   # Tags each new version once its checks pass, so projects can pin it.
   tag:
-    needs: gate
+    needs: [gate, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
