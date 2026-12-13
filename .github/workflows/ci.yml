@@ -9,30 +9,17 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # change-size compares against the base branch
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install Ruff
-        run: pipx install ruff
-      - run: npm ci
-      - name: Quality gate
-        run: node scripts/cli.mjs gate
-      - name: Change size
-        if: >-
-          github.event_name == 'pull_request' &&
-          !contains(github.event.pull_request.labels.*.name, 'large-change')
-        run: node scripts/cli.mjs change-size --base origin/${{ github.base_ref }}
+  # The same workflow projects call, run with this commit's own standards:
+  # --check, the size checks, and the gate.
+  gate:
+    uses: ./.github/workflows/gate.yml
+    with:
+      version: ${{ github.event.pull_request.head.sha || github.sha }}
+      install: npm ci && pip install ruff # the tests run Ruff
 
   # Tags each new version once its checks pass, so projects can pin it.
   tag:
-    needs: check
+    needs: gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:

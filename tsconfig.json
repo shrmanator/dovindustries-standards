@@ -10,5 +10,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["scripts/**/*.mjs", "eslint/**/*.mjs", "claude/hooks/**/*.mjs", "*.mjs"]
+  "include": ["scripts/**/*.mjs", "eslint/**/*.mjs", "hooks/**/*.mjs", "*.mjs"]
 }
