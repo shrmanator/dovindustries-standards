@@ -1,12 +1,15 @@
 /**
- * Fails when a change is too big to review well. Counts lines added plus lines
- * removed against a base, leaving out files nobody reviews line by line:
- * lockfiles, files marked `linguist-generated` in `.gitattributes`, and the
- * standards' own copied files.
+ * Fails when a change is too big to review well. Counts lines added, plus a
+ * quarter of lines removed (deleting code is quick to review, and should never
+ * be discouraged), against a base. Leaves out files nobody reviews line by
+ * line: lockfiles, files marked `linguist-generated` in `.gitattributes`, and
+ * the standards' own copied files.
  */
 import { spawnSync } from "node:child_process";
 
 export const DEFAULT_MAX = 1000;
+/** How much one removed line counts, against one added line. */
+export const REMOVED_WEIGHT = 0.25;
 const LOCKFILES = new Set([
   "package-lock.json",
   "pnpm-lock.yaml",
@@ -22,13 +25,14 @@ const LOCKFILES = new Set([
 
 export const USAGE = `Usage: dovindustries-standards change-size --base <ref> [--max <lines>]
 
-  Fails if the change from <ref> to HEAD adds and removes more than <lines>
-  lines (default ${DEFAULT_MAX}), not counting lockfiles, files marked
-  linguist-generated in .gitattributes, or the standards' copied files.
+  Fails if the change from <ref> to HEAD is more than <lines> lines (default
+  ${DEFAULT_MAX}). Added lines count in full and removed lines count a quarter.
+  Lockfiles, files marked linguist-generated in .gitattributes, and the
+  standards' copied files are not counted.
 `;
 
 /**
- * @typedef {{ path: string, lines: number }} FileChange
+ * @typedef {{ path: string, added: number, removed: number }} FileChange
  * @typedef {{ base: string, max: number }} Options
  * @typedef {{ status: number, stdout?: string, stderr?: string }} Outcome
  */
@@ -82,11 +86,19 @@ export function parseNumstat(output) {
     if (!fields[i]) continue;
     const [added, removed, path] = fields[i].split("\t");
     const finalPath = path === "" ? fields[(i += 2)] : path;
-    const lines = added === "-" ? 0 : Number(added) + Number(removed); // "-" is a binary file
-    files.push({ path: finalPath, lines });
+    const binary = added === "-"; // git shows "-" for a binary file
+    files.push({
+      path: finalPath,
+      added: binary ? 0 : Number(added),
+      removed: binary ? 0 : Number(removed),
+    });
   }
   return files;
 }
+
+/** @param {string} path */
+/** @param {FileChange} file */
+const weight = (file) => file.added + file.removed * REMOVED_WEIGHT;
 
 /** @param {string} path */
 const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
@@ -133,7 +145,7 @@ export function measure(base) {
   return {
     counted,
     skipped: files.filter((file) => skip(file.path)),
-    total: counted.reduce((sum, file) => sum + file.lines, 0),
+    total: Math.ceil(counted.reduce((sum, file) => sum + weight(file), 0)),
   };
 }
 
@@ -143,11 +155,22 @@ export function measure(base) {
  */
 function report({ counted, total }, max) {
   const largest = [...counted]
-    .sort((a, b) => b.lines - a.lines)
+    .sort((a, b) => weight(b) - weight(a))
     .slice(0, 5)
-    .map((file) => `  ${String(file.lines).padStart(6)}  ${file.path}`)
+    .map((file) => `  +${file.added} -${file.removed}  ${file.path}`)
     .join("\n");
-  return `${total} lines changed (limit ${max}). Largest files:\n${largest}`;
+  return `${summary(counted, total, max)}. Largest files:\n${largest}`;
+}
+
+/**
+ * @param {FileChange[]} counted
+ * @param {number} total
+ * @param {number} max
+ */
+function summary(counted, total, max) {
+  const added = counted.reduce((sum, file) => sum + file.added, 0);
+  const removed = counted.reduce((sum, file) => sum + file.removed, 0);
+  return `${total} lines (${added} added, ${removed} removed at a quarter each; limit ${max})`;
 }
 
 /**
@@ -163,7 +186,7 @@ export function runChangeSize(args) {
   const result = measure(options.base);
   if (result.error !== undefined) return { status: 1, stderr: `${result.error}\n` };
   if (result.total <= options.max) {
-    return { status: 0, stdout: `${result.total} lines changed (limit ${options.max}). OK.\n` };
+    return { status: 0, stdout: `${summary(result.counted, result.total, options.max)}. OK.\n` };
   }
   const advice =
     "Split it into smaller changes that each do one thing. Mark generated files" +

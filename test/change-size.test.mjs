@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { parseNumstat } from "../scripts/change-size.mjs";
@@ -52,15 +52,19 @@ describe("change-size", () => {
     assert.equal(changeSize(repo, "--base", "base", "--max", "10").status, 0);
     const over = changeSize(repo, "--base", "base", "--max", "9");
     assert.equal(over.status, 1);
-    assert.match(over.stderr, /10 lines changed \(limit 9\)/);
-    assert.match(over.stderr, /6 {2}src\/a\.ts\n\s+4 {2}src\/b\.ts/);
+    assert.match(over.stderr, /: 10 lines \(10 added, 0 removed at a quarter each; limit 9\)/);
+    assert.match(over.stderr, /\+6 -0 {2}src\/a\.ts\n\s+\+4 -0 {2}src\/b\.ts/);
     assert.match(over.stderr, /Split it into smaller changes/);
   });
 
-  test("counts removed lines as well as added ones", () => {
-    const repo = repoWithChange({ "a.ts": lines(2) }, { "a.ts": lines(5) });
+  test("counts a removed line as a quarter of an added one, rounding up", () => {
+    const repo = repoWithChange({ "b.ts": lines(1) }, { "a.ts": lines(400) });
+    rmSync(join(repo, "a.ts"));
+    git(repo, "commit", "-qam", "delete a.ts");
 
-    assert.match(changeSize(repo, "--base", "base").stdout, /^3 lines changed/);
+    assert.match(changeSize(repo, "--base", "base").stdout, /^101 lines \(1 added, 400 removed/);
+    const small = repoWithChange({ "a.ts": lines(2) }, { "a.ts": lines(5) });
+    assert.match(changeSize(small, "--base", "base").stdout, /^1 lines \(0 added, 3 removed/);
   });
 
   test("leaves out lockfiles, generated files and the standards' copies", () => {
@@ -73,7 +77,7 @@ describe("change-size", () => {
       "src/app.ts": lines(3),
     });
 
-    assert.match(changeSize(repo, "--base", "base").stdout, /^4 lines changed/);
+    assert.match(changeSize(repo, "--base", "base").stdout, /^4 lines /);
   });
 
   test("counts a renamed file by its edited lines, and a binary file as none", () => {
@@ -83,7 +87,7 @@ describe("change-size", () => {
     git(repo, "add", "-A");
     git(repo, "commit", "-qm", "rename");
 
-    assert.match(changeSize(repo, "--base", "base").stdout, /^0 lines changed/);
+    assert.match(changeSize(repo, "--base", "base").stdout, /^0 lines /);
   });
 
   test("rejects missing or bad options without measuring", () => {
@@ -115,9 +119,9 @@ describe("change-size", () => {
     const output = "3\t1\ta.ts\0" + "2\t0\t\0old.ts\0new.ts\0" + "-\t-\tlogo.png\0";
 
     assert.deepEqual(parseNumstat(output), [
-      { path: "a.ts", lines: 4 },
-      { path: "new.ts", lines: 2 },
-      { path: "logo.png", lines: 0 },
+      { path: "a.ts", added: 3, removed: 1 },
+      { path: "new.ts", added: 2, removed: 0 },
+      { path: "logo.png", added: 0, removed: 0 },
     ]);
   });
 });

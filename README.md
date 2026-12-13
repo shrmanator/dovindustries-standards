@@ -127,14 +127,17 @@ Every project's gate has four checks: format, types, lint and tests.
     fetch-depth: 0 # change-size compares against the base branch
 - run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 --check
 - run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 change-size --base origin/${{ github.base_ref }}
-  if: github.event_name == 'pull_request'
+  if: >-
+    github.event_name == 'pull_request' &&
+    !contains(github.event.pull_request.labels.*.name, 'large-change')
 ```
 
 `--check` fails if the project's copy of the standards is out of date or its
-gate is missing a check. `change-size` fails a pull request that changes more
-than 1000 lines, not counting lockfiles, the standards' own copies, and files
-marked `linguist-generated` in `.gitattributes`. Pass `--max` to set another
-limit.
+gate is missing a check. `change-size` fails a pull request over 1000 lines.
+Added lines count in full and removed lines count a quarter. Lockfiles, the
+standards' own copies, and files marked `linguist-generated` in
+`.gitattributes` aren't counted. Pass `--max` to set another limit, or label a
+pull request `large-change` to skip the check.
 
 Run the project's gate in CI as well. For existing code, lint only changed
 files: new and edited files must be clean, and the backlog is fixed as it is

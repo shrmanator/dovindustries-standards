@@ -27,7 +27,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Change size
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          !contains(github.event.pull_request.labels.*.name, 'large-change')
         run: node scripts/cli.mjs change-size --base origin/${{ github.base_ref }}
 
   # Tags each new version once its checks pass, so projects can pin it.
