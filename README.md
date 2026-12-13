@@ -159,9 +159,9 @@ machine, in every session, and in CI. The `--check` step keeps the copies honest
 2. If a machine can check it, add or change the lint rule, with a test that
    fails without it.
 3. Run `npm run lint`, `npm run format:check` and `npm test`.
-4. Bump the version in `package.json` and the commands in this README, add an
-   entry to `CHANGELOG.md`, and tag the release `v<version>`. The tests fail if
-   the three disagree.
+4. Bump the version in `package.json` and the commands in this README, and add
+   an entry to `CHANGELOG.md`. The tests fail if the three disagree.
+5. Push to `master`. Once CI passes, it tags the new version `v<version>`.
 
 Development needs Node 22 or later, and Ruff for the Python
 tests.

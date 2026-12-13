@@ -28,3 +28,24 @@ jobs:
       - name: Change size
         if: github.event_name == 'pull_request'
         run: node scripts/cli.mjs change-size --base origin/${{ github.base_ref }}
+
+  # Tags each new version once its checks pass, so projects can pin it.
+  tag:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the version in package.json
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag is already tagged."
+          else
+            git tag "$tag"
+            git push origin "$tag"
+          fi
