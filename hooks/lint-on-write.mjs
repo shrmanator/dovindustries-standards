@@ -8,7 +8,9 @@
  *
  * Reports problems; never edits the file. JavaScript and TypeScript run through
  * the project's own ESLint. Python runs through Ruff, plus the 400-line file
- * limit Ruff lacks, but only in projects that have a Ruff config. Anything the
+ * limit Ruff lacks, but only in projects that have a Ruff config. Both are
+ * looked for from the file's folder up to the project folder, so an app in a
+ * subfolder (such as frontend/) is linted with its own setup. Anything the
  * project has not set up is skipped, not failed.
  *
  * Exit code 2 means problems were found; they are on stderr. Agents that read
@@ -16,11 +18,12 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { lengthProblem } from "./python-lines.mjs";
 
 const TIMEOUT_MS = 50_000;
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+const ESLINT = "node_modules/eslint/bin/eslint.js";
 const projectDir = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
 
 /** @returns {string | null} The path of the file the agent wrote. */
@@ -37,12 +40,13 @@ function readFilePath() {
  *
  * @param {string} command
  * @param {string[]} args
+ * @param {string} cwd
  * @returns {{ status: number | null, output: string } | null}
  */
-function run(command, args) {
+function run(command, args, cwd) {
   try {
     execFileSync(command, args, {
-      cwd: projectDir,
+      cwd,
       stdio: "pipe",
       encoding: "utf8",
       timeout: TIMEOUT_MS,
@@ -62,28 +66,44 @@ function run(command, args) {
   }
 }
 
+/**
+ * The folders from the file's own up to the project folder, nearest first.
+ *
+ * @param {string} file A file inside the project folder.
+ */
+function foldersUp(file) {
+  let dir = dirname(file);
+  const folders = [dir];
+  while (dir !== projectDir && dir !== dirname(dir)) {
+    dir = dirname(dir);
+    folders.push(dir);
+  }
+  return folders;
+}
+
 /** @param {string} file */
 function lintScript(file) {
-  const eslint = join(projectDir, "node_modules/eslint/bin/eslint.js");
-  if (!existsSync(eslint)) return null;
-  const result = run("node", [eslint, file]);
+  const folder = foldersUp(file).find((dir) => existsSync(join(dir, ESLINT)));
+  if (!folder) return null;
+  const result = run("node", [join(folder, ESLINT), file], folder);
   // Exit 2 means ESLint could not run (no config, bad config): not a standards problem.
   return result && result.status !== 2 ? result.output : null;
 }
 
-function hasRuffConfig() {
-  if (existsSync(join(projectDir, "ruff.toml")) || existsSync(join(projectDir, ".ruff.toml"))) {
-    return true;
-  }
-  const pyproject = join(projectDir, "pyproject.toml");
+/** @param {string} dir */
+function hasRuffConfig(dir) {
+  if (existsSync(join(dir, "ruff.toml")) || existsSync(join(dir, ".ruff.toml"))) return true;
+  const pyproject = join(dir, "pyproject.toml");
   return existsSync(pyproject) && readFileSync(pyproject, "utf8").includes("[tool.ruff");
 }
 
 /** @param {string} file */
 function lintPython(file) {
-  if (!hasRuffConfig()) return null;
+  const folder = foldersUp(file).find(hasRuffConfig);
+  if (!folder) return null;
   const tooLong = lengthProblem(readFileSync(file, "utf8"));
-  return [run("ruff", ["check", file])?.output, tooLong].filter(Boolean).join("\n\n") || null;
+  const ruff = run("ruff", ["check", file], folder)?.output;
+  return [ruff, tooLong].filter(Boolean).join("\n\n") || null;
 }
 
 /**

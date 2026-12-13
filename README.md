@@ -46,7 +46,7 @@ instructions.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.3.2
+npx github:shrmanator/dovindustries-standards#v0.4.0
 ```
 
 This puts:
@@ -73,7 +73,7 @@ can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <f
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.3.2
+pnpm add -D github:shrmanator/dovindustries-standards#v0.4.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -135,7 +135,9 @@ extend = ".dovindustries/ruff.toml"
 ```
 
 The hook lints a file only when the project has the linter set up; otherwise it
-skips quietly. It reports problems and never edits the file.
+skips quietly. It uses the ESLint install and Ruff config nearest the file, so
+an app in a subfolder is linted with its own setup. It reports problems and
+never edits the file.
 
 ### 3. Set up the quality gate
 
@@ -162,30 +164,31 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.3.2
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.4.0
     with:
-      version: v0.3.2
+      version: v0.4.0
 ```
 
 It runs, in order:
 
-- `--check`: fails if the project's copy of the standards is out of date or
-  its gate is missing a check.
+- `--check`, at the repository root: fails if the project's copy of the
+  standards is out of date.
 - `change-size`, on pull requests: fails over 1000 lines. Added lines count in
   full and removed lines count a quarter. Lockfiles, the standards' own copies,
   and files marked `linguist-generated` in `.gitattributes` aren't counted.
   Label a pull request `large-change` to skip it.
 - `file-size`, on pull requests: fails if a Python file the change adds or
   edits is over 400 lines of code. Ruff has no rule for file length.
-- `gate`: the project's format check, type check, lint and tests. Every check
+- `gate`, in `working-directory`: the project's format check, type check,
+  lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.3.2 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.4.0 gate`.
 
 Settings, all optional, under `with:`:
 
 | Setting             | Default        | Use                                                                                                                                  |
 | ------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `working-directory` | `.`            | The project's folder, if it isn't the repository root.                                                                               |
+| `working-directory` | `.`            | The folder with the code, if it isn't the repository root. The rules stay at the root, where agents read them.                       |
 | `format`            | `format:check` | The format-check script and its arguments. `$BASE` stands for the commit to compare with, for existing code: `format:changed $BASE`. |
 | `lint`              | `lint`         | The lint script and its arguments, with `$BASE` as for `format`: `lint:changed $BASE`.                                               |
 | `install`           | from lockfile  | The command that installs dependencies. By default: pnpm, yarn or npm by lockfile, and `requirements-dev.txt` or `requirements.txt`. |

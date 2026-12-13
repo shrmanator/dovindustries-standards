@@ -16,7 +16,6 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { gateProblems } from "./gate.mjs";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHook, readSettings, withCurrentHook } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
@@ -24,7 +23,7 @@ import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.m
 const SYNC_COMMAND = `npx github:shrmanator/dovindustries-standards#v${version}`;
 const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
-       dovindustries-standards gate [--lint "<script> [args]"]
+       dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
        dovindustries-standards file-size --base <ref>
 
@@ -34,8 +33,8 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   not read AGENTS.md when a CLAUDE.md exists), and the write hook into
   .claude/settings.json.
 
-  --check   Change nothing; exit 1 if the project's copy is out of date or its
-            quality gate is missing a check (for CI).
+  --check   Change nothing; exit 1 if the project's copy is out of date (for
+            CI). The gate command checks that the gate is complete.
   --help    Show this message.
 
   Run gate, change-size or file-size with --help for details.
@@ -112,14 +111,7 @@ function check({ projectDir, settingsPath, expected }) {
   if (!hasCurrentHook(settingsOrFail(settingsPath))) {
     problems.push("out of date: lint-on-write hook in .claude/settings.json");
   }
-  const gate = gateProblems(projectDir);
-  const advice = [
-    problems.length && `To update, run: ${SYNC_COMMAND}`,
-    gate.length && "Add the missing checks; see the rules file's quality gate.",
-  ].filter(Boolean);
-  if (problems.length || gate.length) {
-    fail(`${[...problems, ...gate].join("\n")}\n\n${advice.join("\n")}`);
-  }
+  if (problems.length) fail(`${problems.join("\n")}\n\nTo update, run: ${SYNC_COMMAND}`);
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
 }
 
@@ -155,8 +147,6 @@ function sync({ projectDir, settingsPath, expected }) {
     writeFileSync(settingsPath, `${JSON.stringify(withCurrentHook(settings), null, 2)}\n`);
   }
   process.stdout.write(`dovindustries standards v${version} added to ${projectDir}\n`);
-  const gate = gateProblems(projectDir);
-  if (gate.length) process.stdout.write(`\nStill to do:\n${gate.join("\n")}\n`);
 }
 
 /**

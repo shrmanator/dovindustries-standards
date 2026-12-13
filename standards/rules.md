@@ -89,7 +89,7 @@ know, and the architecture note goes under Details.
   project they are the `format:check`, `typecheck`, `lint` and `test` scripts.
   In a Python project, Ruff covers format and lint, pyright or mypy covers
   types (mypy set to check functions without type hints too), and pytest runs
-  the tests. The standards' `--check` fails while one is missing.
+  the tests. The standards' `gate` refuses to run while one is missing.
 - Run the gate before saying you are done; the standards' `gate` command runs
   all four checks. Never claim a check passed unless you ran it and saw it
   pass.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Apps in a subfolder (such as `frontend/`): the write hook lints with the
+  ESLint install and Ruff config nearest the file, not only the project
+  root's, and the shared workflow checks the rules and change size at the
+  repository root while installing and running the gate in
+  `working-directory`.
+- `--check` checks only that the copy of the standards is current, and sync no
+  longer lists missing gate checks. The `gate` command, which already refused
+  to run with a check missing, is the one place that says so.
+
 ## 0.3.2
 
 - `gate --format` and the workflow's `format` setting choose the

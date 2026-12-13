@@ -9,6 +9,10 @@
 # It checks the project's copy of the standards, the size of a pull request
 # and of its Python files, and then runs the project's quality gate: format
 # check, type check, lint and tests.
+#
+# The rules and the size checks belong to the whole repository, so they run at
+# its root. Installing and the gate run in working-directory, the folder with
+# the code (for example frontend/).
 
 name: dovindustries gate
 
@@ -20,7 +24,7 @@ on:
         type: string
         required: true
       working-directory:
-        description: The project's folder within the repository.
+        description: The folder with the code and its package.json or pyproject.toml.
         type: string
         default: .
       format:
@@ -96,17 +100,20 @@ jobs:
       - name: Install the standards
         run: npm install --global "$STANDARDS"
 
-      - name: The standards are current and the gate is complete
+      - name: The standards are current
+        working-directory: .
         run: dovindustries-standards --check
 
       - name: Change size
         if: >-
           github.event_name == 'pull_request' &&
           !contains(github.event.pull_request.labels.*.name, 'large-change')
+        working-directory: .
         run: dovindustries-standards change-size --base "$BASE"
 
       - name: Python file size
         if: github.event_name == 'pull_request'
+        working-directory: .
         run: dovindustries-standards file-size --base "$BASE"
 
       - name: Quality gate

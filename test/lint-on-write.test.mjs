@@ -50,9 +50,8 @@ const eslintCalls = (project) =>
     ? readFileSync(join(project, "calls.log"), "utf8").trim().split("\n")
     : [];
 
-/** A project with real ESLint and the shared thresholds. */
-function realEslintProject() {
-  const project = tempDir();
+/** A project with real ESLint and the shared thresholds, in `project` or a new folder. */
+function realEslintProject(project = tempDir()) {
   symlinkSync(join(REPO_ROOT, "node_modules"), join(project, "node_modules"), "junction");
   const helper = pathToFileURL(join(REPO_ROOT, "eslint/index.mjs")).href;
   writeFileSync(
@@ -119,6 +118,44 @@ describe("lint-on-write hook: TypeScript and JavaScript", () => {
 
   test("skips a project without ESLint installed", () => {
     assert.equal(afterWrite(tempDir(), "a.js", 'console.log("x");\n').status, 0);
+  });
+});
+
+describe("lint-on-write hook: an app in a subfolder", () => {
+  test("lints with the app's own ESLint, run from the app's folder", () => {
+    const project = tempDir();
+    const app = join(project, "frontend");
+    mkdirSync(app);
+    realEslintProject(app);
+
+    const result = afterWrite(project, "frontend/bad.js", 'console.log("x");\n');
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Lint problems in frontend[/\\]bad\.js/);
+    assert.match(result.stderr, /no-console/);
+  });
+
+  test("prefers the nearest ESLint over the project root's", () => {
+    const project = fakeEslintProject();
+    const app = fakeEslintProject();
+    symlinkSync(app, join(project, "frontend"), "junction");
+
+    afterWrite(project, "frontend/a.ts", "");
+
+    assert.equal(eslintCalls(app).length, 1);
+    assert.deepEqual(eslintCalls(project), []);
+  });
+
+  test("applies the Python limits where a subfolder has the Ruff config", () => {
+    const project = tempDir();
+    mkdirSync(join(project, "service"));
+    copyFileSync(join(REPO_ROOT, "ruff/ruff.toml"), join(project, "service/ruff.toml"));
+
+    const result = afterWrite(project, "service/long.py", pythonLines(401));
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /401 lines of code/);
+    assert.equal(afterWrite(project, "long.py", pythonLines(401)).status, 0);
   });
 });
 
