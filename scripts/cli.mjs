@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-/** The `dovindustries-standards` command: sync by default, or a named check. */
+/** The `dovindustries-standards` command: sync by default, or a named command. */
 import { runChangeSize } from "./change-size.mjs";
 import { runFileSize } from "./file-size.mjs";
+import { runGate } from "./run-gate.mjs";
 import { runSync } from "./sync.mjs";
 
 const CHECKS = new Map([
   ["change-size", runChangeSize],
   ["file-size", runFileSize],
+  ["gate", runGate],
 ]);
 const [command, ...rest] = process.argv.slice(2);
 const runCheck = CHECKS.get(command);

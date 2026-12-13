@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { gateCommands } from "../scripts/run-gate.mjs";
+import { GATE_FILES, runScript, tempDir, write } from "./helpers.mjs";
+
+const CLI = "scripts/cli.mjs";
+
+/** A project whose npm scripts append their name to a log, failing where told. */
+function npmProject(failing = [], extra = {}) {
+  const dir = tempDir();
+  const script = (name) =>
+    `node -e "require('fs').appendFileSync('log', '${name} ' + process.argv.slice(1).join(' ') + '\\n'); process.exit(${failing.includes(name) ? 1 : 0})"`;
+  const names = ["format:check", "typecheck", "lint", "lint:changed", "test"];
+  const scripts = Object.fromEntries(names.map((name) => [name, script(name)]));
+  write(dir, { "package.json": JSON.stringify({ scripts }), "tsconfig.json": "{}", ...extra });
+  return dir;
+}
+
+const log = (dir) => (existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8") : "");
+const gate = (dir, args = []) => runScript(CLI, ["gate", ...args], { cwd: dir });
+
+describe("gate", () => {
+  test("runs format check, type check, lint and tests, in that order", () => {
+    const dir = npmProject();
+    const result = gate(dir);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(
+      log(dir)
+        .trim()
+        .split("\n")
+        .map((line) => line.trim()),
+      ["format:check", "typecheck", "lint", "test"],
+    );
+  });
+
+  test("runs every check after one fails, then names the failures", () => {
+    const dir = npmProject(["format:check", "lint"]);
+    const result = gate(dir);
+
+    assert.equal(result.status, 1);
+    assert.equal(log(dir).trim().split("\n").length, 4);
+    assert.match(result.stderr, /failed:\n {2}npm run format:check\n {2}npm run lint\n$/);
+  });
+
+  test("runs the lint script it is given, with its arguments", () => {
+    const dir = npmProject();
+    gate(dir, ["--lint", "lint:changed origin/master"]);
+
+    assert.match(log(dir), /^lint:changed origin\/master$/m);
+    assert.doesNotMatch(log(dir), /^lint $/m);
+  });
+
+  test("refuses to run a gate that is missing a check", () => {
+    const dir = tempDir();
+    write(dir, { "package.json": JSON.stringify({ scripts: { lint: "x" } }) });
+    const result = gate(dir);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no "format:check" script/);
+    assert.equal(log(dir), "");
+  });
+
+  test("fails where there is no project", () => {
+    assert.match(gate(tempDir()).stderr, /no package\.json or Python project/);
+  });
+
+  test("rejects arguments it does not know", () => {
+    for (const args of [["--lint"], ["--lint", " "], ["lint"], ["--lint", "a", "b"]]) {
+      const result = gate(npmProject(), args);
+      assert.equal(result.status, 1, args.join(" "));
+      assert.match(result.stderr, /expected no arguments/);
+    }
+  });
+});
+
+describe("gateCommands()", () => {
+  const project = (files) => {
+    const dir = tempDir();
+    write(dir, files);
+    return dir;
+  };
+  const npm = { "package.json": GATE_FILES["package.json"] };
+
+  test("uses the package manager the lockfile belongs to", () => {
+    assert.equal(gateCommands(project(npm))[0][0], "npm");
+    assert.equal(gateCommands(project({ ...npm, "pnpm-lock.yaml": "" }))[0][0], "pnpm");
+    assert.equal(gateCommands(project({ ...npm, "yarn.lock": "" }))[0][0], "yarn");
+  });
+
+  test("runs typecheck only where there is a tsconfig.json", () => {
+    const scripts = (dir) => gateCommands(dir).map((command) => command[2]);
+    assert.deepEqual(scripts(project(npm)), ["format:check", "lint", "test"]);
+    assert.deepEqual(scripts(project({ ...npm, "tsconfig.json": "{}" })), [
+      "format:check",
+      "typecheck",
+      "lint",
+      "test",
+    ]);
+  });
+
+  test("passes lint arguments the way each package manager expects", () => {
+    const lint = (files) => gateCommands(project(files), ["lint:changed", "base"])[1];
+    assert.deepEqual(lint(npm), ["npm", "run", "lint:changed", "--", "base"]);
+    assert.deepEqual(lint({ ...npm, "pnpm-lock.yaml": "" }), [
+      "pnpm",
+      "run",
+      "lint:changed",
+      "base",
+    ]);
+  });
+
+  test("runs Ruff, the configured type checker and pytest for Python", () => {
+    const python = (files) =>
+      gateCommands(project(files)).map((command) => command.slice(2).join(" "));
+    const mypy = { "pyproject.toml": GATE_FILES["pyproject.toml"] };
+    const expected = (types) => ["ruff check .", "ruff format --check .", types, "pytest"];
+
+    assert.deepEqual(python(mypy), expected("mypy ."));
+    assert.deepEqual(python({ ...mypy, "pyrightconfig.json": "{}" }), expected("pyright"));
+  });
+});

@@ -22,10 +22,8 @@ jobs:
       - name: Install Ruff
         run: pipx install ruff
       - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
+      - name: Quality gate
+        run: node scripts/cli.mjs gate
       - name: Change size
         if: >-
           github.event_name == 'pull_request' &&

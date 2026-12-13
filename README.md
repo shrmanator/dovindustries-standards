@@ -14,15 +14,15 @@ rules go in the project's `AGENTS.md`, and the checklists are plain files.
 
 ## What's inside
 
-| Path                    | What it is                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report. |
-| `standards/checklists/` | The detailed checklists, and how to add a boundary.                            |
-| `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.      |
-| `adapters/claude/`      | What Claude Code needs on top: a skill listing the checklists.                 |
-| `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.             |
-| `ruff/`                 | Shared Ruff config for Python projects.                                        |
-| `scripts/`              | The command: sync, `--check`, and the `change-size` and `file-size` checks.    |
+| Path                    | What it is                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report.      |
+| `standards/checklists/` | The detailed checklists, and how to add a boundary.                                 |
+| `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.           |
+| `adapters/claude/`      | What Claude Code needs on top: a skill listing the checklists.                      |
+| `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.                  |
+| `ruff/`                 | Shared Ruff config for Python projects.                                             |
+| `scripts/`              | The command: sync, `--check`, `gate`, and the `change-size` and `file-size` checks. |
 
 The core idea is **swappable boundaries**: every outside service (auth,
 database, AI model, email, payments) sits behind one folder, and lint blocks
@@ -149,30 +149,50 @@ Every project's gate has four checks: format, types, lint and tests.
 
 ### 4. Add the CI checks
 
+Create `.github/workflows/dovindustries.yml`:
+
 ```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0 # change-size compares against the base branch
-- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 --check
-- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 change-size --base origin/${{ github.base_ref }}
-  if: >-
-    github.event_name == 'pull_request' &&
-    !contains(github.event.pull_request.labels.*.name, 'large-change')
-- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 file-size --base origin/${{ github.base_ref }}
-  if: github.event_name == 'pull_request'
+name: dovindustries
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.2.0
+    with:
+      version: v0.2.0
 ```
 
-`--check` fails if the project's copy of the standards is out of date or its
-gate is missing a check. `change-size` fails a pull request over 1000 lines.
-Added lines count in full and removed lines count a quarter. Lockfiles, the
-standards' own copies, and files marked `linguist-generated` in
-`.gitattributes` aren't counted. Pass `--max` to set another limit, or label a
-pull request `large-change` to skip the check.
+It runs, in order:
 
-Run the project's gate in CI as well. For existing code, lint only changed
-files: new and edited files must be clean, and the backlog is fixed as it is
-touched. Ruff has no file-length rule, so `file-size` fails a pull request
-that adds or edits a Python file over 400 lines of code.
+- `--check`: fails if the project's copy of the standards is out of date or
+  its gate is missing a check.
+- `change-size`, on pull requests: fails over 1000 lines. Added lines count in
+  full and removed lines count a quarter. Lockfiles, the standards' own copies,
+  and files marked `linguist-generated` in `.gitattributes` aren't counted.
+  Label a pull request `large-change` to skip it.
+- `file-size`, on pull requests: fails if a Python file the change adds or
+  edits is over 400 lines of code. Ruff has no rule for file length.
+- `gate`: the project's format check, type check, lint and tests. Every check
+  runs even after one fails. Run it locally too:
+  `npx github:shrmanator/dovindustries-standards#v0.2.0 gate`.
+
+Settings, all optional, under `with:`:
+
+| Setting             | Default       | Use                                                                                                                                  |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `working-directory` | `.`           | The project's folder, if it isn't the repository root.                                                                               |
+| `lint`              | `lint`        | The lint script and its arguments. `$BASE` stands for the commit to compare with, for existing code: `lint:changed $BASE`.           |
+| `install`           | from lockfile | The command that installs dependencies. By default: pnpm, yarn or npm by lockfile, and `requirements-dev.txt` or `requirements.txt`. |
+| `node-version`      | latest LTS    | The Node version.                                                                                                                    |
+| `python-version`    | latest 3.x    | The Python version.                                                                                                                  |
+
+For existing code, lint only changed files: new and edited files must be
+clean, and the backlog is fixed as it is touched. A Python project's
+dependencies must include its tools: Ruff, the type checker and pytest.
 
 ## Updating a project
 

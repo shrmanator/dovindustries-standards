@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -49,10 +49,18 @@ describe("README and skill examples", () => {
 
 describe("versions", () => {
   test("every version the README tells projects to pin is the current one", () => {
-    const pinned = [...README.matchAll(/dovindustries-standards#v([\d.]+)/g)].map((m) => m[1]);
+    const pins = README.matchAll(/(?:dovindustries-standards(?:#|\/\S*@)|version: )v([\d.]+)/g);
+    const pinned = [...pins].map((m) => m[1]);
 
     assert.ok(pinned.length > 0);
     assert.deepEqual([...new Set(pinned)], [version]);
+  });
+
+  test("the workflow the README tells projects to call exists", () => {
+    const paths = [...README.matchAll(/uses: shrmanator\/dovindustries-standards\/(\S+)@/g)];
+
+    assert.ok(paths.length > 0);
+    for (const [, path] of paths) assert.ok(existsSync(join(REPO_ROOT, path)), path);
   });
 
   test("the changelog has an entry for the current version", () => {

@@ -1,7 +1,7 @@
 /**
  * Checks that a project's quality gate exists: a format check, a type check,
- * lint, and tests. The standards can't run a project's checks for it, but they
- * can refuse to call a project current while one is missing.
+ * lint, and tests. `--check` refuses to call a project current while one is
+ * missing; the `gate` command runs them.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,6 +58,18 @@ function section(text, header) {
 }
 
 /**
+ * True when the project's type checker is pyright rather than mypy.
+ *
+ * @param {string} projectDir
+ */
+export function usesPyright(projectDir) {
+  return (
+    existsSync(join(projectDir, "pyrightconfig.json")) ||
+    read(join(projectDir, "pyproject.toml")).includes("[tool.pyright]")
+  );
+}
+
+/**
  * Pyright checks unannotated code by default. Mypy skips the bodies of
  * functions without type hints unless told otherwise, so it needs
  * `check_untyped_defs` (or `strict`) to check the code agents tend to write.
@@ -66,9 +78,7 @@ function section(text, header) {
  * @param {string} pyproject
  */
 function typeCheckerProblem(projectDir, pyproject) {
-  const pyright =
-    existsSync(join(projectDir, "pyrightconfig.json")) || pyproject.includes("[tool.pyright]");
-  if (pyright) return null;
+  if (usesPyright(projectDir)) return null;
   const mypy = [
     ...MYPY_FILES.map((name) => section(read(join(projectDir, name)), "[mypy]")),
     section(read(join(projectDir, "setup.cfg")), "[mypy]"),

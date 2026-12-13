@@ -90,8 +90,9 @@ know, and the architecture note goes under Details.
   In a Python project, Ruff covers format and lint, pyright or mypy covers
   types (mypy set to check functions without type hints too), and pytest runs
   the tests. The standards' `--check` fails while one is missing.
-- Run the gate before saying you are done. Never claim a check passed unless
-  you ran it and saw it pass.
+- Run the gate before saying you are done; the standards' `gate` command runs
+  all four checks. Never claim a check passed unless you ran it and saw it
+  pass.
 - If the project's gate is missing a check, say so and offer to add it rather
   than silently skipping.
 - Old code: files you touch must come out clean; the rest is fixed as touched.
