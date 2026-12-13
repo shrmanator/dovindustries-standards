@@ -1,9 +1,11 @@
 /**
  * Shared ESLint rules for dovindustries TypeScript projects.
  *
- * A project spreads `thresholds` into its source-file config and appends the
- * blocks returned by `boundaries()`. Needs ESLint 9 and nothing else.
+ * A project spreads `thresholds` and `noSilencing` into its source-file config
+ * and appends the blocks returned by `boundaries()`. Needs ESLint 9 and nothing
+ * else.
  */
+import { explainSilencedChecks } from "./silencing.mjs";
 
 /**
  * Size and shape limits from the coding-standard checklist.
@@ -15,6 +17,18 @@ export const thresholds = {
   "max-lines-per-function": ["error", { max: 75, skipBlankLines: true, skipComments: true }],
   complexity: ["error", 10],
   "no-console": ["error", { allow: ["warn", "error"] }],
+};
+
+/**
+ * Every disable comment, type-check escape and skipped test needs a reason
+ * next to it; disable comments that no longer do anything are errors.
+ *
+ * @type {import("eslint").Linter.Config}
+ */
+export const noSilencing = {
+  plugins: { dovindustries: { rules: { "explain-silenced-checks": explainSilencedChecks } } },
+  linterOptions: { reportUnusedDisableDirectives: "error" },
+  rules: { "dovindustries/explain-silenced-checks": "error" },
 };
 
 const PLUGIN = "dovindustries-boundaries";

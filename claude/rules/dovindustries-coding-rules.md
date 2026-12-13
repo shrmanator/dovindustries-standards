@@ -76,6 +76,10 @@ know, and the architecture note goes under Details.
 - If the project's gate is missing a check, say so and offer to add it rather
   than silently skipping.
 - Old code: files you touch must come out clean; the rest is fixed as touched.
+- Never switch a check off to get a pass. A disable comment, type-check escape,
+  skipped test or ignore marker needs its reason written next to it, and each
+  one added goes in the final report. Lint enforces the reason; a skipped test
+  without one fails, and a focused test (`.only`) always fails.
 
 ## Small changes
 

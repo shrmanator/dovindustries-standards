@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { Linter } from "eslint";
-import { boundaries, thresholds } from "../eslint/index.mjs";
+import { boundaries, noSilencing, thresholds } from "../eslint/index.mjs";
 
 const AUTH = {
   name: "auth",
@@ -130,5 +130,52 @@ describe("thresholds", () => {
   test("blocks console.log but allows console.error", () => {
     assert.deepEqual(ruleIds('console.log("x");'), ["no-console"]);
     assert.deepEqual(ruleIds('console.error("x");'), []);
+  });
+});
+
+describe("noSilencing", () => {
+  /** @type {import("eslint").Linter.Config[]} */
+  const config = [{ ...noSilencing, rules: { ...noSilencing.rules, "no-console": "error" } }];
+  const check = (code) => errors(code, "src/a.js", config);
+
+  test("requires a reason on every disable comment", () => {
+    assert.match(check("// eslint-disable-next-line no-console\nconsole.log(1);").join(), /reason/);
+    assert.match(check("console.log(1); // eslint-disable-line no-console").join(), /reason/);
+    assert.match(check("/* eslint-disable no-console */\nconsole.log(1);").join(), /reason/);
+    assert.match(
+      check("// eslint-disable-next-line no-console -- ok\nconsole.log(1);").join(),
+      /reason/,
+    );
+    assert.deepEqual(
+      check("// eslint-disable-next-line no-console -- CLI output is the product\nconsole.log(1);"),
+      [],
+    );
+  });
+
+  test("fails on a disable comment that no longer disables anything", () => {
+    const code = "// eslint-disable-next-line no-console -- was needed once\nconst a = 1;";
+    const problems = new Linter({ configType: "flat" }).verify(code, config, {
+      filename: "src/a.js",
+    });
+
+    assert.deepEqual(
+      problems.map((problem) => [problem.severity, problem.message.split(" (")[0]]),
+      [[2, "Unused eslint-disable directive"]],
+    );
+  });
+
+  test("bans type-check escapes that never expire, and needs a reason on the rest", () => {
+    assert.match(check("// @ts-ignore\nconst a = 1;").join(), /@ts-expect-error/);
+    assert.match(check("// @ts-nocheck").join(), /@ts-expect-error/);
+    assert.match(check("// @ts-expect-error\nconst a = 1;").join(), /reason/);
+    assert.deepEqual(check("// @ts-expect-error: the library's types are wrong\nconst a = 1;"), []);
+  });
+
+  test("bans focused tests and needs a reason above a skipped one", () => {
+    assert.match(check("test.only('a', () => {});").join(), /skips every other test/);
+    assert.match(check("describe.skip('a', () => {});").join(), /Say why/);
+    assert.match(check("it.todo('a');").join(), /Say why/);
+    assert.deepEqual(check("// Flaky until the clock is mocked\nit.skip('a', () => {});"), []);
+    assert.deepEqual(check("other.skip('a'); test('a', () => {});"), []);
   });
 });

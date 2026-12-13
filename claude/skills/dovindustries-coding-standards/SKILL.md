@@ -36,12 +36,13 @@ once on a file outside the folder.
 **TypeScript.** In `eslint.config.mjs`:
 
 ```js
-import { boundaries, thresholds } from "@dovindustries/standards/eslint";
+import { boundaries, noSilencing, thresholds } from "@dovindustries/standards/eslint";
 
 const source = ["{app,components,hooks,lib}/**/*.{ts,tsx}"];
 
 export default [
   { files: source, rules: thresholds },
+  { files: ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"], ...noSilencing },
   ...boundaries([
     {
       name: "auth",

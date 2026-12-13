@@ -64,12 +64,13 @@ pnpm add -D github:shrmanator/dovindustries-standards#v0.2.0
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
 
 ```js
-import { boundaries, thresholds } from "@dovindustries/standards/eslint";
+import { boundaries, noSilencing, thresholds } from "@dovindustries/standards/eslint";
 
 const source = ["{app,components,hooks,lib}/**/*.{ts,tsx}"];
 
 export default [
   { files: source, rules: thresholds },
+  { files: ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"], ...noSilencing },
   ...boundaries([
     {
       name: "auth",

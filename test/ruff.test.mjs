@@ -50,6 +50,16 @@ test("enforces the shared limits", { skip }, () => {
   }
 });
 
+test("needs every ignore comment to name what it ignores, and to still be needed", { skip }, () => {
+  const source = "import os  # noqa\nx: int = 'a'  # type: ignore\ny = 2  # noqa: F401\n";
+
+  assert.deepEqual(ruffCodes(pythonProject(), "quiet.py", source).sort(), [
+    "PGH003",
+    "PGH004",
+    "RUF100",
+  ]);
+});
+
 test("enforces a boundary outside its folder only", { skip }, () => {
   const project = pythonProject();
   const code = "import example_db\n\nexample_db.connect()\n";

@@ -33,6 +33,7 @@ describe("README and skill examples", () => {
     assert.match(errors('import "example-ai-sdk";', "app/page.ts").join(), /^ai boundary/);
     assert.deepEqual(errors("db.auth.getUser();", "lib/auth/user.ts"), []);
     assert.deepEqual(errors('import "example-ai-sdk";', "lib/ai/model.ts"), []);
+    assert.match(errors("// @ts-ignore\nconst a = 1;", "scripts/run.mjs").join(), /ts-expect/);
   });
 });
 

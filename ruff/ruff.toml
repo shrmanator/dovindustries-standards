@@ -26,6 +26,9 @@ select = [
   "T20",     # print() left in code
   "ERA",     # commented-out code
   "TID251",  # banned imports: how swappable boundaries are enforced
+  "PGH003",  # a `type: ignore` must name the error it ignores
+  "PGH004",  # a `noqa` must name the rule it ignores
+  "RUF100",  # a `noqa` that no longer ignores anything
 ]
 
 [lint.mccabe]
