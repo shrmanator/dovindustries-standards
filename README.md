@@ -14,14 +14,14 @@ rules go in the project's `AGENTS.md`, and the checklists are plain files.
 
 ## What's inside
 
-| Path                    | What it is                                                                          |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report.      |
-| `standards/checklists/` | The detailed checklists, and how to add a boundary.                                 |
-| `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.           |
-| `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.                  |
-| `ruff/`                 | Shared Ruff config for Python projects.                                             |
-| `scripts/`              | The command: sync, `--check`, `gate`, and the `change-size` and `file-size` checks. |
+| Path                    | What it is                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `standards/rules.md`    | The rules: boundaries, vendor knowledge, limits, quality gate, review, report.               |
+| `standards/checklists/` | The detailed checklists, and how to add a boundary.                                          |
+| `hooks/`                | Lints one JavaScript, TypeScript or Python file the moment it is written.                    |
+| `eslint/`               | Shared ESLint limits, `noSilencing` and the `boundaries()` helper.                           |
+| `ruff/`                 | Shared Ruff config for Python projects.                                                      |
+| `scripts/`              | The command: sync, `setup`, `--check`, `gate`, and the `change-size` and `file-size` checks. |
 
 The core idea is **swappable boundaries**: every outside service (auth,
 database, AI model, email, payments) sits behind one folder, and lint blocks
@@ -39,6 +39,33 @@ its official docs. Skills count only if the vendor publishes them from its own
 GitHub organization. Install those per project, following each vendor's own
 instructions.
 
+## Start a new project
+
+1. Create the app with the framework's own tool, in a git repository. For a
+   Python project, a `pyproject.toml` is enough.
+2. From the project root:
+
+   ```sh
+   npx github:shrmanator/dovindustries-standards#v0.5.0 setup
+   ```
+
+3. Do what it lists under "Still to do", then run the gate and commit.
+
+`setup` runs step 1 below, then adds what the gate and CI are missing:
+
+- **JavaScript or TypeScript:** the gate's `package.json` scripts, and the
+  standards' copies and lockfile in `.prettierignore`. It lists the tools to
+  install, with the project's package manager, which picks their versions.
+- **Python:** `[tool.ruff]`, `[tool.mypy]` and `[tool.pytest.ini_options]` in
+  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`, which CI
+  installs.
+- **CI:** `.github/workflows/dovindustries.yml`, at a repository root.
+
+The project owns these files, so `setup` only adds: a script, table, line or
+workflow that is there is never changed. The ESLint config is code, so `setup`
+lists what it lacks instead of editing it. Running `setup` again changes
+nothing, so it is safe on an existing project too.
+
 ## Add the standards to a project
 
 ### 1. Add the rules and checklists
@@ -46,7 +73,7 @@ instructions.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.4.0
+npx github:shrmanator/dovindustries-standards#v0.5.0
 ```
 
 This puts:
@@ -73,7 +100,7 @@ can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <f
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.4.0
+pnpm add -D github:shrmanator/dovindustries-standards#v0.5.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -166,9 +193,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.4.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.5.0
     with:
-      version: v0.4.0
+      version: v0.5.0
 ```
 
 It runs, in order:
@@ -184,7 +211,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.4.0 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.5.0 gate`.
 
 Settings, all optional, under `with:`:
 

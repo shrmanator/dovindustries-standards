@@ -23,6 +23,7 @@ import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.m
 const SYNC_COMMAND = `npx github:shrmanator/dovindustries-standards#v${version}`;
 const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
+       dovindustries-standards setup [project-dir]
        dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
        dovindustries-standards file-size --base <ref>
@@ -37,14 +38,16 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
             CI). The gate command checks that the gate is complete.
   --help    Show this message.
 
-  Run gate, change-size or file-size with --help for details.
+  setup     Sync, then add what the project's gate and CI are missing.
+
+  Run setup, gate, change-size or file-size with --help for details.
 `;
 
 /**
  * @param {string} message
  * @returns {never}
  */
-function fail(message) {
+export function fail(message) {
   process.stderr.write(`dovindustries-standards: ${message}\n`);
   process.exit(1);
 }
@@ -64,7 +67,7 @@ function parseArgs(args) {
 }
 
 /** @param {string} projectDir */
-function assertProject(projectDir) {
+export function assertProject(projectDir) {
   if (!existsSync(projectDir)) fail(`project folder not found: ${projectDir}`);
   if (projectDir === resolve(homedir())) fail("refusing to write into your home folder");
   if (!PROJECT_MARKERS.some((marker) => existsSync(join(projectDir, marker)))) {

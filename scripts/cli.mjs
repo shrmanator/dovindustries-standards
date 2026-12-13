@@ -3,6 +3,7 @@
 import { runChangeSize } from "./change-size.mjs";
 import { runFileSize } from "./file-size.mjs";
 import { runGate } from "./run-gate.mjs";
+import { runSetup } from "./setup.mjs";
 import { runSync } from "./sync.mjs";
 
 const CHECKS = new Map([
@@ -18,6 +19,8 @@ if (runCheck) {
   process.stdout.write(stdout);
   process.stderr.write(stderr ? `dovindustries-standards ${command}: ${stderr}` : "");
   process.exitCode = status;
+} else if (command === "setup") {
+  runSetup(rest);
 } else {
   runSync(process.argv.slice(2));
 }

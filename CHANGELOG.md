@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- `setup`: syncs the standards, then adds what the project's gate and CI are
+  missing (package.json scripts and .prettierignore lines, or pyproject.toml
+  tables and requirements-dev.txt lines, and the CI workflow), and lists what
+  is left to do by hand. It never changes what is there, and a second run
+  changes nothing. A new project is the framework's own creator, then `setup`.
+
 ## 0.4.0
 
 - Apps in a subfolder (such as `frontend/`): the write hook lints with the

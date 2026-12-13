@@ -1,11 +1,11 @@
 /**
  * Checks that a project's quality gate exists: a format check, a type check,
- * lint, and tests. `--check` refuses to call a project current while one is
- * missing; the `gate` command runs them.
+ * lint, and tests. The `gate` command refuses to run while one is missing, and
+ * `setup` adds what it can.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { isPythonProject } from "./standards.mjs";
+import { isPythonProject, readIfExists } from "./standards.mjs";
 
 /** npm scripts every JavaScript or TypeScript project's gate runs. */
 export const GATE_SCRIPTS = ["format:check", "lint", "test"];
@@ -14,10 +14,7 @@ export const TYPECHECK_SCRIPT = "typecheck";
 const RUFF_CONFIGS = ["ruff.toml", ".ruff.toml"];
 const MYPY_FILES = ["mypy.ini", ".mypy.ini"];
 const CHECKS_UNTYPED = /^\s*(check_untyped_defs|strict)\s*=\s*(true|True)\b/m;
-const TEST_MARKERS = ["tests", "test", "pytest.ini", "conftest.py"];
-
-/** @param {string} path */
-const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+const TEST_MARKERS = ["tests", "test", "conftest.py"];
 
 /**
  * @param {string} projectDir
@@ -25,7 +22,7 @@ const read = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
  */
 function npmScripts(projectDir) {
   try {
-    const scripts = JSON.parse(read(join(projectDir, "package.json"))).scripts;
+    const scripts = JSON.parse(readIfExists(join(projectDir, "package.json"))).scripts;
     return scripts && typeof scripts === "object" ? scripts : {};
   } catch {
     return {};
@@ -65,9 +62,26 @@ function section(text, header) {
 export function usesPyright(projectDir) {
   return (
     existsSync(join(projectDir, "pyrightconfig.json")) ||
-    read(join(projectDir, "pyproject.toml")).includes("[tool.pyright]")
+    readIfExists(join(projectDir, "pyproject.toml")).includes("[tool.pyright]")
   );
 }
+
+/**
+ * The project's mypy config sections, from every file mypy reads.
+ *
+ * @param {string} projectDir
+ */
+function mypySections(projectDir) {
+  return [
+    ...MYPY_FILES.map((name) => section(readIfExists(join(projectDir, name)), "[mypy]")),
+    section(readIfExists(join(projectDir, "setup.cfg")), "[mypy]"),
+    section(readIfExists(join(projectDir, "pyproject.toml")), "[tool.mypy]"),
+  ].filter((text) => text !== null);
+}
+
+/** @param {string} projectDir */
+export const hasTypeCheckerConfig = (projectDir) =>
+  usesPyright(projectDir) || mypySections(projectDir).length > 0;
 
 /**
  * Pyright checks unannotated code by default. Mypy skips the bodies of
@@ -75,43 +89,35 @@ export function usesPyright(projectDir) {
  * `check_untyped_defs` (or `strict`) to check the code agents tend to write.
  *
  * @param {string} projectDir
- * @param {string} pyproject
  */
-function typeCheckerProblem(projectDir, pyproject) {
+function typeCheckerProblem(projectDir) {
   if (usesPyright(projectDir)) return null;
-  const mypy = [
-    ...MYPY_FILES.map((name) => section(read(join(projectDir, name)), "[mypy]")),
-    section(read(join(projectDir, "setup.cfg")), "[mypy]"),
-    section(pyproject, "[tool.mypy]"),
-  ].filter((text) => text !== null);
+  const mypy = mypySections(projectDir);
   if (!mypy.length) return "quality gate: no type checker config (mypy or pyright)";
   return mypy.some((text) => CHECKS_UNTYPED.test(text))
     ? null
     : "quality gate: mypy skips functions without type hints; set check_untyped_defs = true";
 }
 
-/**
- * @param {string} projectDir
- * @param {string} pyproject
- */
-function testsProblem(projectDir, pyproject) {
-  const hasTests =
-    TEST_MARKERS.some((name) => existsSync(join(projectDir, name))) ||
-    pyproject.includes("[tool.pytest") ||
-    read(join(projectDir, "setup.cfg")).includes("[tool:pytest]");
-  return hasTests ? null : "quality gate: no tests (a tests/ folder or a pytest config)";
-}
+/** @param {string} projectDir */
+export const hasPytestConfig = (projectDir) =>
+  existsSync(join(projectDir, "pytest.ini")) ||
+  readIfExists(join(projectDir, "pyproject.toml")).includes("[tool.pytest") ||
+  readIfExists(join(projectDir, "setup.cfg")).includes("[tool:pytest]");
+
+/** @param {string} projectDir */
+export const hasRuffConfig = (projectDir) =>
+  RUFF_CONFIGS.some((name) => existsSync(join(projectDir, name))) ||
+  readIfExists(join(projectDir, "pyproject.toml")).includes("[tool.ruff");
 
 /** @param {string} projectDir */
 function pythonProblems(projectDir) {
-  const pyproject = read(join(projectDir, "pyproject.toml"));
-  const hasRuff =
-    RUFF_CONFIGS.some((name) => existsSync(join(projectDir, name))) ||
-    pyproject.includes("[tool.ruff");
+  const hasTests =
+    TEST_MARKERS.some((name) => existsSync(join(projectDir, name))) || hasPytestConfig(projectDir);
   return [
-    hasRuff ? null : "quality gate: no Ruff config (lint and format check)",
-    typeCheckerProblem(projectDir, pyproject),
-    testsProblem(projectDir, pyproject),
+    hasRuffConfig(projectDir) ? null : "quality gate: no Ruff config (lint and format check)",
+    typeCheckerProblem(projectDir),
+    hasTests ? null : "quality gate: no tests (a tests/ folder or a pytest config)",
   ].filter((problem) => problem !== null);
 }
 

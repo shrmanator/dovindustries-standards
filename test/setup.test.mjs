@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, test } from "node:test";
+import { gateProblems } from "../scripts/gate.mjs";
+import { runScript, tempDir, write } from "./helpers.mjs";
+
+const CLI = "scripts/cli.mjs";
+const WORKFLOW = ".github/workflows/dovindustries.yml";
+
+const setup = (project) => runScript(CLI, ["setup", project]);
+const readText = (project, path) => readFileSync(join(project, path), "utf8");
+const scriptsOf = (project) => JSON.parse(readText(project, "package.json")).scripts;
+
+/** Every file under `dir` and its contents, to compare a project before and after. */
+function snapshot(dir, root = dir) {
+  return Object.fromEntries(
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory()
+        ? Object.entries(snapshot(path, root))
+        : [[relative(root, path), readFileSync(path, "utf8")]];
+    }),
+  );
+}
+
+/** A project as a framework's own creator leaves it: a lint script, no gate. */
+function newNextApp() {
+  const project = tempDir();
+  write(project, {
+    ".git/HEAD": "ref: refs/heads/trunk\n",
+    "package.json": `${JSON.stringify(
+      {
+        name: "web",
+        scripts: { dev: "next dev", lint: "eslint" },
+        dependencies: { next: "1.0.0" },
+        devDependencies: { eslint: "1.0.0", typescript: "1.0.0" },
+      },
+      null,
+      2,
+    )}\n`,
+    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+    "tsconfig.json": "{}\n",
+    "eslint.config.mjs": "export default [];\n",
+  });
+  return project;
+}
+
+function newPythonApp() {
+  const project = tempDir();
+  write(project, {
+    ".git/HEAD": "ref: refs/heads/main\n",
+    "pyproject.toml": '[project]\nname = "app"\nrequires-python = ">=3.12"\n',
+    "requirements.txt": "requests\n",
+    "tests/test_app.py": "def test_app() -> None:\n    assert True\n",
+  });
+  return project;
+}
+
+describe("setup, JavaScript", () => {
+  test("adds the missing gate scripts, so the gate has every check", () => {
+    const project = newNextApp();
+    assert.notDeepEqual(gateProblems(project), []);
+
+    const result = setup(project);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(gateProblems(project), []);
+    const scripts = scriptsOf(project);
+    assert.equal(scripts.lint, "eslint", "keeps the project's own script");
+    assert.equal(scripts.typecheck, "next typegen && tsc --noEmit");
+    assert.equal(scripts.gate, "dovindustries-standards gate");
+    assert.ok(existsSync(join(project, "AGENTS.md")), "syncs the standards too");
+  });
+
+  test("lists the tools to install with the project's package manager", () => {
+    const { stdout } = setup(newNextApp());
+
+    assert.match(
+      stdout,
+      /Install the tools: pnpm add -D prettier vitest https:\/\/codeload\.github\.com\/shrmanator\/dovindustries-standards\/tar\.gz\/refs\/tags\/v/,
+    );
+  });
+
+  test("never changes a script that is there", () => {
+    const project = newNextApp();
+    write(project, {
+      "package.json": `${JSON.stringify({ scripts: { test: "jest", "format:check": "biome x" } })}\n`,
+    });
+
+    setup(project);
+
+    assert.equal(scriptsOf(project).test, "jest");
+    assert.equal(scriptsOf(project)["format:check"], "biome x");
+    assert.ok(!existsSync(join(project, ".prettierignore")), "no Prettier, no ignore file");
+  });
+
+  test("adds only the missing lines to .prettierignore", () => {
+    const project = newNextApp();
+    write(project, { ".prettierignore": "build/\n.dovindustries/" });
+
+    setup(project);
+
+    assert.equal(readText(project, ".prettierignore"), "build/\n.dovindustries/\npnpm-lock.yaml\n");
+  });
+
+  test("reports an ESLint config without the shared rules, and leaves it alone", () => {
+    const project = newNextApp();
+    assert.match(setup(project).stdout, /eslint\.config\.mjs does not use the shared rules/);
+    assert.equal(readText(project, "eslint.config.mjs"), "export default [];\n");
+
+    write(project, { "eslint.config.mjs": 'import x from "@dovindustries/standards/eslint";\n' });
+    assert.doesNotMatch(setup(project).stdout, /shared rules/);
+  });
+
+  test("changes nothing when package.json can't be read", () => {
+    const project = tempDir();
+    write(project, { "package.json": "{ not json" });
+
+    const result = setup(project);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /setup changed nothing/);
+    assert.deepEqual(Object.keys(snapshot(project)), ["package.json"]);
+  });
+});
+
+describe("setup, Python", () => {
+  test("adds the missing tool tables, so the gate has every check", () => {
+    const project = newPythonApp();
+    write(project, { "pyproject.toml": '[project]\nname = "app"\n\n[tool.mypy]\nstrict = true\n' });
+
+    setup(project);
+
+    const pyproject = readText(project, "pyproject.toml");
+    assert.match(pyproject, /\[tool\.ruff\]\nextend = "\.dovindustries\/ruff\.toml"/);
+    assert.match(pyproject, /\[tool\.pytest\.ini_options\]/);
+    assert.equal(pyproject.match(/\[tool\.mypy\]/g)?.length, 1, "keeps the mypy config");
+    assert.deepEqual(gateProblems(project), []);
+  });
+
+  test("lists the gate's tools in requirements-dev.txt, with the app's own", () => {
+    const project = newPythonApp();
+
+    const { stdout } = setup(project);
+
+    assert.equal(
+      readText(project, "requirements-dev.txt"),
+      "-r requirements.txt\nruff\nmypy\npytest\n",
+    );
+    assert.match(stdout, /Pin the tools/);
+    write(project, { "requirements-dev.txt": "ruff==1\nmypy==1\npytest==1\n" });
+    assert.doesNotMatch(setup(project).stdout, /Pin the tools/);
+  });
+
+  test("reports missing tests and a Ruff config that doesn't extend the shared one", () => {
+    const project = tempDir();
+    write(project, { "pyproject.toml": "", "ruff.toml": "line-length = 90\n" });
+
+    const { stdout } = setup(project);
+
+    assert.match(stdout, /Add tests in tests\//);
+    assert.match(stdout, /Make the Ruff config extend/);
+  });
+});
+
+describe("setup, CI and reruns", () => {
+  test("creates the CI workflow at a repository root, pinned to the project's versions", () => {
+    const javascript = newNextApp();
+    const python = newPythonApp();
+    setup(javascript);
+    setup(python);
+
+    const node = process.versions.node.split(".")[0];
+    assert.match(readText(javascript, WORKFLOW), /branches: \[trunk\]/);
+    assert.match(readText(javascript, WORKFLOW), new RegExp(`node-version: "${node}"`));
+    assert.match(readText(python, WORKFLOW), /python-version: "3\.12"/);
+    assert.doesNotMatch(readText(python, WORKFLOW), /node-version/);
+  });
+
+  test("leaves a workflow that is there, and writes none outside a repository root", () => {
+    const project = newNextApp();
+    write(project, { [WORKFLOW]: "own\n" });
+    setup(project);
+    assert.equal(readText(project, WORKFLOW), "own\n");
+
+    const outside = tempDir();
+    write(outside, { "pyproject.toml": "" });
+    assert.match(setup(outside).stdout, /Add the CI workflow/);
+    assert.ok(!existsSync(join(outside, WORKFLOW)));
+  });
+
+  test("a second run changes nothing and reports the same", () => {
+    for (const project of [newNextApp(), newPythonApp()]) {
+      const first = setup(project);
+      const before = snapshot(project);
+
+      const second = setup(project);
+
+      assert.deepEqual(snapshot(project), before);
+      assert.match(second.stdout, /Nothing to set up/);
+      const todo = (output) => output.slice(output.indexOf("Still to do:"));
+      assert.equal(todo(second.stdout), todo(first.stdout));
+    }
+  });
+});

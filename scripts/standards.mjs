@@ -54,6 +54,20 @@ function mirror(sourceDir, projectDir) {
   return listFiles(from).map((path) => [`${projectDir}/${toPosix(relative(from, path))}`, path]);
 }
 
+/**
+ * A file's text, or "" when it doesn't exist.
+ *
+ * @param {string} path
+ */
+export const readIfExists = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+
+/**
+ * Text that ends with a newline, so more lines can be appended. "" stays "".
+ *
+ * @param {string} text
+ */
+export const withNewline = (text) => (text && !text.endsWith("\n") ? `${text}\n` : text);
+
 /** @param {string} projectDir */
 export function isPythonProject(projectDir) {
   return PYTHON_MARKERS.some((marker) => existsSync(join(projectDir, marker)));
