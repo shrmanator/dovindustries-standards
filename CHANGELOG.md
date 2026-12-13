@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Quality gate: every project needs a format check, a type check, lint and
+  tests. `--check` fails while one is missing, and sync lists what is still to
+  do.
+- `change-size` command: fails a change over 1000 lines, not counting
+  lockfiles, generated files or the standards' own copies.
+- Rules for small changes and a code review standard, with the review order
+  and the standard for approving in the git workflow checklist.
+
 ## 0.1.0
 
 First release.

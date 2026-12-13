@@ -1,0 +1,129 @@
+/**
+ * Fails when a change is too big to review well. Counts lines added plus lines
+ * removed against a base, leaving out files nobody reviews line by line:
+ * lockfiles, files marked `linguist-generated` in `.gitattributes`, and the
+ * standards' own copied files.
+ */
+import { spawnSync } from "node:child_process";
+
+export const DEFAULT_MAX = 1000;
+const LOCKFILES = new Set([
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lockb",
+  "bun.lock",
+  "poetry.lock",
+  "uv.lock",
+  "Pipfile.lock",
+  "Cargo.lock",
+  "go.sum",
+]);
+
+export const USAGE = `Usage: dovindustries-standards change-size --base <ref> [--max <lines>]
+
+  Fails if the change from <ref> to HEAD adds and removes more than <lines>
+  lines (default ${DEFAULT_MAX}), not counting lockfiles, files marked
+  linguist-generated in .gitattributes, or the standards' copied files.
+`;
+
+function git(args, input) {
+  const result = spawnSync("git", args, { encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
+  if (result.error) return { error: `could not run git (${result.error.message})` };
+  if (result.status !== 0) return { error: result.stderr.trim() || `git ${args[0]} failed` };
+  return { output: result.stdout };
+}
+
+export function parseArgs(args) {
+  const options = { max: DEFAULT_MAX };
+  for (let i = 0; i < args.length; i += 2) {
+    const [flag, value] = [args[i], args[i + 1]];
+    if (flag === "--help") return { help: true };
+    if (!["--base", "--max"].includes(flag)) return { error: `unknown option ${flag}` };
+    if (value === undefined || value.startsWith("--")) return { error: `${flag} needs a value` };
+    if (flag === "--base") options.base = value;
+    else options.max = Number(value);
+  }
+  if (!options.base) return { error: "--base is required" };
+  if (!Number.isInteger(options.max) || options.max < 1) {
+    return { error: "--max must be a whole number above 0" };
+  }
+  return options;
+}
+
+/**
+ * Parses `git diff --numstat -z`. A rename is "added\tremoved\t" followed by
+ * the old and new paths as two more NUL-separated fields.
+ */
+export function parseNumstat(output) {
+  const fields = output.split("\0");
+  const files = [];
+  for (let i = 0; i < fields.length; i++) {
+    if (!fields[i]) continue;
+    const [added, removed, path] = fields[i].split("\t");
+    const finalPath = path === "" ? fields[(i += 2)] : path;
+    const lines = added === "-" ? 0 : Number(added) + Number(removed); // "-" is a binary file
+    files.push({ path: finalPath, lines });
+  }
+  return files;
+}
+
+const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
+const isStandardsCopy = (path) => path.startsWith(".claude/") && path.includes("dovindustries-");
+
+function generatedPaths(paths) {
+  if (!paths.length) return { set: new Set() };
+  const { output, error } = git(
+    ["check-attr", "-z", "--stdin", "linguist-generated"],
+    paths.join("\0"),
+  );
+  if (error) return { error };
+  const fields = output.split("\0");
+  const set = new Set();
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    if (["set", "true"].includes(fields[i + 2])) set.add(fields[i]);
+  }
+  return { set };
+}
+
+/** Counted and skipped files for the change from `base` to HEAD. */
+export function measure(base) {
+  const diff = git(["diff", "--numstat", "-z", "-M", `${base}...HEAD`]);
+  if (diff.error) return { error: diff.error };
+  const files = parseNumstat(diff.output);
+  const generated = generatedPaths(files.map((file) => file.path));
+  if (generated.error) return { error: generated.error };
+  const skip = (path) =>
+    LOCKFILES.has(baseName(path)) || isStandardsCopy(path) || generated.set.has(path);
+  const counted = files.filter((file) => !skip(file.path));
+  return {
+    counted,
+    skipped: files.filter((file) => skip(file.path)),
+    total: counted.reduce((sum, file) => sum + file.lines, 0),
+  };
+}
+
+function report({ counted, total }, max) {
+  const largest = [...counted]
+    .sort((a, b) => b.lines - a.lines)
+    .slice(0, 5)
+    .map((file) => `  ${String(file.lines).padStart(6)}  ${file.path}`)
+    .join("\n");
+  return `${total} lines changed (limit ${max}). Largest files:\n${largest}`;
+}
+
+/** Runs the command; returns the exit status and what to print. */
+export function runChangeSize(args) {
+  const options = parseArgs(args);
+  if (options.help) return { status: 0, stdout: USAGE };
+  if (options.error) return { status: 1, stderr: `${options.error}\n\n${USAGE}` };
+  const result = measure(options.base);
+  if (result.error) return { status: 1, stderr: `${result.error}\n` };
+  if (result.total <= options.max) {
+    return { status: 0, stdout: `${result.total} lines changed (limit ${options.max}). OK.\n` };
+  }
+  const advice =
+    "Split it into smaller changes that each do one thing. Mark generated files" +
+    " linguist-generated in .gitattributes so they are not counted.";
+  return { status: 1, stderr: `${report(result, options.max)}\n\n${advice}\n` };
+}

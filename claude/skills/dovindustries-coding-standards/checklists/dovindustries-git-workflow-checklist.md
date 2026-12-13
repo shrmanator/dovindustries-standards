@@ -476,7 +476,7 @@ Closes #123
 
 - [ ] **Descriptive title** — Same format as commits
 - [ ] **Summary explains context** — Why, not just what
-- [ ] **Small and focused** — < 400 lines ideal, < 1000 max
+- [ ] **Small and focused** — < 400 lines ideal, < 1000 max (CI enforces the max)
 - [ ] **Self-reviewed first** — Don't waste reviewer time
 - [ ] **Tests included** — Don't merge untested code
 - [ ] **Screenshots for UI** — Show what changed
@@ -515,6 +515,32 @@ PR 4: Add user UI (400 lines)
 ---
 
 ## 8) Code Review
+
+### The Standard
+
+Approve a change once it **clearly improves the overall health of the code**,
+even if it isn't perfect. There is no perfect code, only better code. Don't
+hold a change back over polish; do hold it back if it makes the code worse.
+
+- [ ] **Facts and data beat opinion** — a technical argument wins over a preference
+- [ ] **The style guide is the authority on style** — anything it doesn't cover follows the author
+- [ ] **Design follows principles, not taste** — if both ways are sound, the author's way stands
+- [ ] **No change makes the code worse** — even one that adds a wanted feature
+
+### What to Look At, in Order
+
+1. **Design** — Does it belong here? Does it fit the rest of the system?
+2. **Behavior** — Does it do what the author meant, for users and for callers? Edge cases, concurrency, failure.
+3. **Complexity** — Could it be simpler? Would the next reader understand it quickly? Is anything built for a need that doesn't exist yet?
+4. **Tests** — Are there tests that would fail if the code broke? Are they simple and correct?
+5. **Naming** — Do names say what things are and do?
+6. **Comments** — Do they explain why, not what?
+7. **Style and consistency** — Does it follow the project's conventions?
+8. **Docs** — Are READMEs and reference docs updated with the change?
+
+- [ ] **Every line was read** — not skimmed, including tests and config
+- [ ] **The change was seen in context** — the whole file, not only the diff
+- [ ] **Something good was named** — say what was done well, not only what to fix
 
 ### As the Author
 

@@ -17,10 +17,16 @@ export function tempDir() {
   return dir;
 }
 
-/** A temporary folder that looks like a project root. */
+/** A project's files that give it a complete quality gate. */
+export const GATE_FILES = {
+  "package.json": `${JSON.stringify({ scripts: { "format:check": "x", lint: "x", test: "x" } })}\n`,
+  "pyproject.toml": "[tool.ruff]\n\n[tool.mypy]\n",
+};
+
+/** A temporary folder that looks like a project root, with a complete gate. */
 export function tempProject(marker = "package.json") {
   const dir = tempDir();
-  writeFileSync(join(dir, marker), marker === "package.json" ? "{}\n" : "");
+  writeFileSync(join(dir, marker), GATE_FILES[marker] ?? "");
   return dir;
 }
 

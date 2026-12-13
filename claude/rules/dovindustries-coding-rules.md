@@ -65,11 +65,35 @@ know, and the architecture note goes under Details.
 - For non-trivial work, plan first: files, approach, verification, main risks.
 - The first working version is not done. Re-read the diff and remove every
   known, avoidable smell. Name any smell you leave and why.
-- Run the project's lint gate and tests before saying you are done. Never claim
-  a check passed unless you ran it and saw it pass.
-- If the project has no automatic checks for these rules, say so and offer to
-  add them rather than silently skipping.
+- Every project's gate has four checks: a format check, a type check (where
+  the language has one), lint, and tests. In a JavaScript or TypeScript
+  project they are the `format:check`, `typecheck`, `lint` and `test` scripts.
+  In a Python project, Ruff covers format and lint, and a mypy or pyright
+  config sets up the type check. The standards' `--check` fails while one is
+  missing.
+- Run the gate before saying you are done. Never claim a check passed unless
+  you ran it and saw it pass.
+- If the project's gate is missing a check, say so and offer to add it rather
+  than silently skipping.
 - Old code: files you touch must come out clean; the rest is fixed as touched.
+
+## Small changes
+
+- One change does one thing. Don't mix a refactor, a feature and a fix.
+- Aim for under 400 changed lines, not counting lockfiles and generated files.
+  CI fails a change over 1000. Split bigger work into a series of changes that
+  each leave the code working.
+
+## Review standard
+
+- Approve a change once it clearly improves the health of the code, even if
+  it isn't perfect. Never approve one that makes the code worse.
+- Review in this order: design, behavior, complexity, tests, naming,
+  comments, then style. Read every line of code you are asked to review.
+- Label minor points "Nit:" so they don't block. Explain the why of every
+  comment.
+- Review your own diff this way before calling work done. The detailed
+  checklist is in the git workflow checklist's code review section.
 
 ## Verifying
 

@@ -43,7 +43,7 @@ instructions.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.1.0
+npx github:shrmanator/dovindustries-standards#v0.2.0
 ```
 
 This copies the rules, checklists and hook into `.claude/`, plus the shared Ruff
@@ -58,7 +58,7 @@ those files; it never touches anything else in `.claude/`.
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.1.0
+pnpm add -D github:shrmanator/dovindustries-standards#v0.2.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -110,15 +110,33 @@ extend = ".claude/dovindustries-ruff.toml"
 The hook lints a file only when the project has the linter set up; otherwise it
 skips quietly. It reports problems and never edits the file.
 
-### 3. Add the CI check
+### 3. Set up the quality gate
 
-So a project cannot drift from the version it pins:
+Every project's gate has four checks: format, types, lint and tests.
+
+- **JavaScript or TypeScript:** `package.json` scripts named `format:check`,
+  `lint` and `test`, plus `typecheck` when there is a `tsconfig.json`.
+- **Python:** a Ruff config (lint and format) and a mypy or pyright config
+  (types).
+
+### 4. Add the CI checks
 
 ```yaml
-- run: npx --yes github:shrmanator/dovindustries-standards#v0.1.0 --check
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0 # change-size compares against the base branch
+- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 --check
+- run: npx --yes github:shrmanator/dovindustries-standards#v0.2.0 change-size --base origin/${{ github.base_ref }}
+  if: github.event_name == 'pull_request'
 ```
 
-Run the project's own lint in CI as well. For existing code, lint only changed
+`--check` fails if the project's copy of the standards is out of date or its
+gate is missing a check. `change-size` fails a pull request that changes more
+than 1000 lines, not counting lockfiles, the standards' own copies, and files
+marked `linguist-generated` in `.gitattributes`. Pass `--max` to set another
+limit.
+
+Run the project's gate in CI as well. For existing code, lint only changed
 files: new and edited files must be clean, and the backlog is fixed as it is
 touched. The Python 400-line limit is checked at write time only, because Ruff
 has no rule for it.

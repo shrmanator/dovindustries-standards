@@ -10,7 +10,7 @@ const skip = !hasRuff && "no Ruff";
 /** A Python project set up exactly as the README says: synced, then extended. */
 function pythonProject() {
   const project = tempProject("pyproject.toml");
-  runScript("scripts/sync.mjs", [project]);
+  runScript("scripts/cli.mjs", [project]);
   const readme = readFileSync(join(REPO_ROOT, "README.md"), "utf8");
   writeFileSync(join(project, "ruff.toml"), codeBlocks(readme, "toml")[0]);
   return project;

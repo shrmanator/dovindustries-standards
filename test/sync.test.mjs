@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { runScript, tempDir, tempProject } from "./helpers.mjs";
 
-const SYNC = "scripts/sync.mjs";
+const SYNC = "scripts/cli.mjs";
 const RULES = ".claude/rules/dovindustries-coding-rules.md";
 const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/dovindustries-lint-on-write.mjs"';
 
