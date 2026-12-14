@@ -2,10 +2,9 @@
 
 **Rules your coding agents read. Checks they can't skip.**
 
-1. **Before it writes:** the rules, in `AGENTS.md`.
-2. **As it writes:** each file is linted the moment it's saved.
-3. **Before it pushes:** the full gate runs; a failure blocks the push.
-4. **On the pull request:** CI runs the gate again.
+Agents read the rules before they write. Every file is linted as it's saved,
+the full gate runs before every push and blocks it on failure, and CI checks
+the pull request.
 
 ## Start
 
