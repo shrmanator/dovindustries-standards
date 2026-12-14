@@ -4,7 +4,15 @@ Coding rules for AI agents.
 
 A rule an agent is told to follow is probably followed. A rule a program
 checks is known to be. So every rule a program can check is checked, on every
-push.
+push:
+
+- Files under 400 lines, functions under 75, complexity under 10.
+- No `any`, no unused code, no circular imports.
+- No silenced check without a written reason.
+- Format, types, lint and tests pass.
+
+What it can't check: naming, abstraction and design judgment. Those are
+written down for agents and reviewers to apply.
 
 ## Start
 
