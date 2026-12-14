@@ -19,6 +19,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fixHints } from "./fix-hints.mjs";
 import { lengthProblem } from "./python-lines.mjs";
 
 const TIMEOUT_MS = 50_000;
@@ -122,13 +123,16 @@ function isInsideProject(file) {
   return existsSync(file) && path !== "" && !path.startsWith("..") && !isAbsolute(path);
 }
 
+/** @param {string} text Text followed by a blank line, or "" for none. */
+const withGap = (text) => (text ? `${text}\n` : "");
+
 const filePath = process.argv[2] ?? readFilePath();
 const file = filePath ? resolve(projectDir, filePath) : null;
 const problems = file && isInsideProject(file) ? lint(file) : null;
 
 if (file && problems) {
   process.stderr.write(
-    `Lint problems in ${relative(projectDir, file)}:\n\n${problems}\n\n` +
+    `Lint problems in ${relative(projectDir, file)}:\n\n${problems}\n\n${withGap(fixHints(problems))}` +
       "These are the dovindustries standards. Fix them now, not at review.\n",
   );
   process.exit(2);

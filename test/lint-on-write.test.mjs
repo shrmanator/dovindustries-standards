@@ -105,6 +105,12 @@ describe("lint-on-write hook: TypeScript and JavaScript", () => {
     assert.match(result.stderr, /stopped \(1\)/);
   });
 
+  test("says how to fix each rule that fired, not only what broke", () => {
+    const result = afterWrite(realEslintProject(), "bad.js", 'console.log("x");\n');
+
+    assert.match(result.stderr, /How to fix:\n- no-console: Remove the debug output/);
+  });
+
   test("lints with real ESLint and never edits the file", () => {
     const project = realEslintProject();
     const code = 'console.log("x") ;\n';

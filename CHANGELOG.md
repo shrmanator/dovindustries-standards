@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+- Failures say how to fix them. When the write hook or the push hook reports
+  a rule, it adds one short line on the fix that rule is there for, such as
+  "Split the function into smaller named steps that each do one thing. Don't
+  join lines to fit." Research on AI code repair finds that messages which
+  name the fix get it right more often than ones that only name the problem.
+- The change-size advice names both ways to mark a change that can't be split:
+  the large-change label, or a `Large-change: <reason>` commit line.
+
 ## 0.8.2
 
 - The standards' own repository runs every check before every push, like the

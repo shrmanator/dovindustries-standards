@@ -16,7 +16,11 @@ const FAKE_CLI = `import { appendFileSync, existsSync, readFileSync } from "node
 const [command] = process.argv.slice(2);
 appendFileSync(process.env.GATE_LOG, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + "\\n");
 const failing = existsSync(process.env.GATE_FAIL) ? readFileSync(process.env.GATE_FAIL, "utf8") : "";
-if (failing.split(" ").includes(command)) { console.log(command + ": 2 problems in app/page.tsx"); process.exit(1); }
+if (failing.split(" ").includes(command)) {
+  console.log(command + ": 2 problems in app/page.tsx");
+  console.log("  3:7  error  Unexpected any  @typescript-eslint/no-explicit-any");
+  process.exit(1);
+}
 `;
 
 /** A repository whose app is in frontend/, on a branch one commit past main. */
@@ -139,6 +143,15 @@ describe("gate before push: running the checks CI runs", () => {
 
     assert.equal(result.status, 2);
     assert.match(result.stderr, /None of this command ran, so the commit didn't happen either/);
+  });
+
+  test("says how to fix what the checks found", () => {
+    const result = hook(project(), "git push", { fail: "gate" });
+
+    assert.match(
+      result.stderr,
+      /How to fix:\n- @typescript-eslint\/no-explicit-any: Give it a real type/,
+    );
   });
 
   test("runs every check even after one fails, so one push shows all there is to fix", () => {

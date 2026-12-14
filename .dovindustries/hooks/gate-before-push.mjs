@@ -25,6 +25,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { fixHints } from "./fix-hints.mjs";
 
 const WORKFLOW = ".github/workflows/dovindustries.yml";
 const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
@@ -216,7 +217,8 @@ function runCheck(runner, { args, cwd }) {
 function failureReport(name, result) {
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`;
   const tail = output.trimEnd().split("\n").slice(-OUTPUT_LINES).join("\n");
-  return `--- ${name} ---\n${tail}\n`;
+  const hints = fixHints(output);
+  return `--- ${name} ---\n${tail}\n${hints ? `\n${hints}` : ""}`;
 }
 
 /**
