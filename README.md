@@ -5,7 +5,7 @@ Coding rules for AI agents.
 ## Start
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.7.0 setup
+npx github:shrmanator/dovindustries-standards#v0.8.0 setup
 ```
 
 Sets up any JavaScript, TypeScript or Python project to follow the rules.

@@ -93,7 +93,7 @@ describe("git pre-push hook: pushing", () => {
 
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.landed);
-    assert.match(result.stderr, /the gate passed before this push/);
+    assert.match(result.stderr, /every check passed before this push/);
   });
 
   test("a push is refused when the gate fails, with what failed", () => {
@@ -104,7 +104,7 @@ describe("git pre-push hook: pushing", () => {
 
     assert.notEqual(result.status, 0);
     assert.ok(!result.landed, "nothing reached the remote");
-    assert.match(result.stderr, /Push blocked: the gate failed/);
+    assert.match(result.stderr, /Push blocked: a check failed/);
     assert.match(result.stderr, /lint: 1 problem in app\.ts/);
   });
 });

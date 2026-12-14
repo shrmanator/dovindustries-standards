@@ -6,6 +6,7 @@
  * them. Sync owns everything in that folder, and nothing else except the
  * `dovindustries-` files older versions put in `.claude/`, which it removes.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -121,14 +122,34 @@ export function outdatedFiles(projectDir, expected) {
 }
 
 /**
- * Managed files in the project that are no longer part of the standards.
+ * The paths git ignores, such as a tool's cache. Empty outside a repository.
+ *
+ * @param {string} projectDir
+ * @param {string[]} paths
+ */
+function ignoredByGit(projectDir, paths) {
+  if (!paths.length) return new Set();
+  const result = spawnSync("git", ["check-ignore", "--stdin"], {
+    cwd: projectDir,
+    input: paths.join("\n"),
+    encoding: "utf8",
+  });
+  return new Set(result.stdout?.split("\n").filter(Boolean) ?? []);
+}
+
+/**
+ * Managed files in the project that are no longer part of the standards. A
+ * file git ignores, such as a cache a tool writes beside its config, was never
+ * part of them, so it is left alone.
  *
  * @param {string} projectDir
  * @param {Map<string, string>} expected
  */
 export function staleFiles(projectDir, expected) {
-  return [SHARED_DIR, LEGACY_DIR]
+  const candidates = [SHARED_DIR, LEGACY_DIR]
     .flatMap((root) => listFiles(join(projectDir, root)))
     .map((path) => toPosix(relative(projectDir, path)))
     .filter((path) => isManaged(path) && !expected.has(path));
+  const ignored = ignoredByGit(projectDir, candidates);
+  return candidates.filter((path) => !ignored.has(path));
 }

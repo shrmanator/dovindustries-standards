@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.7.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.8.0 setup
    ```
 
 3. Do what it lists under "Still to do", then run the gate and commit.
@@ -37,7 +37,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.7.0
+npx github:shrmanator/dovindustries-standards#v0.8.0
 ```
 
 This puts:
@@ -50,12 +50,16 @@ This puts:
 - **An `@AGENTS.md` line in `CLAUDE.md`**, creating the file if needed. Most
   agents read `AGENTS.md` on their own; Claude Code doesn't when a
   `CLAUDE.md` exists, and this line is its own documented fix.
-- **A git pre-push hook in this clone**, which runs the gate before every push,
-  from any agent or person, and refuses the push when it fails. It runs what
-  CI runs, read from `.github/workflows/dovindustries.yml`, so it needs no CI
-  minutes. `.git/hooks` isn't committed, so each clone gets it when sync or
-  `setup` runs there. Sync leaves a pre-push hook of your own, or a hooks
-  folder set with `core.hooksPath`, as it is, and says so.
+- **A git pre-push hook in this clone**, which runs every check CI runs
+  before every push, from any agent or person, and refuses the push when one
+  fails: the standards are up to date, the change and its Python files are
+  within the size limits, and the gate passes. It reads them from
+  `.github/workflows/dovindustries.yml`, so nothing is skipped when CI can't
+  run. A commit line `Large-change: <reason>` skips the change-size limit, as
+  the `large-change` label does on a pull request. `.git/hooks` isn't
+  committed, so each clone gets the hook when sync or `setup` runs there. Sync
+  leaves a pre-push hook of your own, or a hooks folder set with
+  `core.hooksPath`, as it is, and says so.
 - **Two hooks in `.claude/settings.json`**, keeping any settings already
   there. Claude Code lints each file as it is written. It also runs the gate
   before a `git push` that git's own hook won't check: where that hook isn't
@@ -74,7 +78,7 @@ lints a file, and the gate command runs the gate.
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.7.0
+pnpm add -D github:shrmanator/dovindustries-standards#v0.8.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -167,9 +171,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.7.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.8.0
     with:
-      version: v0.7.0
+      version: v0.8.0
 ```
 
 It runs, in order:
@@ -185,7 +189,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.7.0 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.8.0 gate`.
 
 Settings, all optional, under `with:`:
 

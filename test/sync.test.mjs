@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { runScript, tempDir, tempProject } from "./helpers.mjs";
+import { git, runScript, tempDir, tempProject } from "./helpers.mjs";
 
 const SYNC = "scripts/cli.mjs";
 const CHECKLIST = ".dovindustries/checklists/dovindustries-testing-checklist.md";
@@ -112,6 +112,22 @@ describe("sync", () => {
     assert.ok(!existsSync(join(project, ".claude/rules/dovindustries-coding-rules.md")));
     assert.ok(!existsSync(join(project, ".dovindustries/checklists/retired.md")));
     assert.ok(existsSync(join(project, ".claude/rules/project-notes.md")));
+  });
+});
+
+describe("sync: files git ignores", () => {
+  test("a tool's cache inside .dovindustries is neither out of date nor deleted", () => {
+    const project = synced();
+    git(project, "init", "-q");
+    writeFileSync(join(project, ".gitignore"), ".ruff_cache/\n");
+    mkdirSync(join(project, ".dovindustries/.ruff_cache"), { recursive: true });
+    writeFileSync(join(project, ".dovindustries/.ruff_cache/CACHEDIR.TAG"), "cache");
+
+    const check = runScript(SYNC, ["--check", project]);
+    runScript(SYNC, [project]);
+
+    assert.equal(check.status, 0, check.stderr);
+    assert.ok(existsSync(join(project, ".dovindustries/.ruff_cache/CACHEDIR.TAG")));
   });
 });
 

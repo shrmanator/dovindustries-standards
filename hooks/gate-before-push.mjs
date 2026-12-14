@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 /**
- * Runs the project's gate before a push, and blocks the push when it fails.
- *
- * It runs the gate CI runs, as `.github/workflows/dovindustries.yml` defines
- * it: the standards version, the folder, and the format and lint scripts, with
- * $BASE as the commit the branch started from. So a push that passes here
- * passes the same checks on GitHub, and no push depends on CI minutes.
+ * Runs every check CI runs before a push, and blocks the push when one fails:
+ * the standards are up to date, the change and its Python files are within
+ * the size limits, and the gate passes. It reads them as
+ * `.github/workflows/dovindustries.yml` defines them: the standards version,
+ * the folder, and the format and lint scripts, with $BASE as the commit the
+ * branch started from. So a push that passes here passes the same checks on
+ * GitHub, and nothing is skipped when CI can't run. A commit line
+ * `Large-change: <reason>` skips the change-size limit, as the large-change
+ * label does on a pull request.
  *
  * Two callers:
  * - Git's pre-push hook runs it with `--git`, for every push from any agent or
@@ -98,20 +101,24 @@ function baseCommit(projectDir, branch) {
   return base.status === 0 ? base.stdout.trim() : "HEAD~1";
 }
 
+/** @typedef {{ file: string, args: string[], shell: boolean }} Runner */
+/** @typedef {{ name: string, args: string[], cwd: string }} Check */
+/** @typedef {import("node:child_process").SpawnSyncReturns<string>} Result */
+
 /**
- * How to run the gate: the project's installed standards where there are
- * some, which needs no shell on any system, or else the pinned version.
+ * How to run the standards' command: the project's installed copy where there
+ * is one, which needs no shell on any system, or else the pinned version.
  *
  * @param {string} workDir
  * @param {string} projectDir
  * @param {string | undefined} version
- * @returns {{ file: string, args: string[], shell: boolean } | null}
+ * @returns {Runner | null}
  */
-function gateRunner(workDir, projectDir, version) {
+function standardsRunner(workDir, projectDir, version) {
   const cli = [workDir, projectDir].map((dir) => join(dir, INSTALLED_CLI)).find(existsSync);
-  if (cli) return { file: process.execPath, args: [cli, "gate"], shell: false };
+  if (cli) return { file: process.execPath, args: [cli], shell: false };
   if (!version) return null;
-  const npx = ["npx", "--yes", `${STANDARDS}#${version}`, "gate"];
+  const npx = ["npx", "--yes", `${STANDARDS}#${version}`];
   // npx is a .cmd script on Windows, which only the shell can start; the gate
   // itself refuses any argument that isn't a plain word.
   return process.platform === "win32"
@@ -132,32 +139,72 @@ const gitNotice = (message) => {
 };
 
 /**
- * Runs the gate with the format and lint scripts CI uses.
+ * The reason a commit on the branch gives for a change over the size limit,
+ * as the large-change label does on a pull request; null when none does.
  *
- * @param {{ file: string, args: string[], shell: boolean }} runner
- * @param {string[]} options
- * @param {string} workDir
+ * @param {string} projectDir
+ * @param {string} base
  */
-function runGate(runner, options, workDir) {
-  const spawnOptions = { cwd: workDir, encoding: /** @type {const} */ ("utf8") };
-  if (!runner.shell) return spawnSync(runner.file, [...runner.args, ...options], spawnOptions);
-  const line = [runner.file, ...options.map((value) => `"${value}"`)].join(" ");
+function largeChangeReason(projectDir, base) {
+  const log = git(projectDir, ["log", "--format=%B", `${base}..HEAD`]);
+  return log.stdout?.match(/^Large-change:[ \t]*(\S.*)$/m)?.[1] ?? null;
+}
+
+/**
+ * The checks CI runs, in the order and folders the shared workflow runs them:
+ * the copy of the standards, the size of the change and of its Python files at
+ * the repository root, then the gate in the app's folder.
+ *
+ * @param {GateSettings} settings
+ * @param {{ projectDir: string, workDir: string, base: string, sizeExempt: boolean }} where
+ * @returns {Check[]}
+ */
+function ciChecks(settings, { projectDir, workDir, base, sizeExempt }) {
+  const options = ["--format", settings.format, "--lint", settings.lint].map((value) =>
+    value.replaceAll("$BASE", base),
+  );
+  const changeSize = {
+    name: "change size",
+    args: ["change-size", "--base", base],
+    cwd: projectDir,
+  };
+  return [
+    { name: "standards up to date", args: ["--check"], cwd: projectDir },
+    ...(sizeExempt ? [] : [changeSize]),
+    { name: "Python file size", args: ["file-size", "--base", base], cwd: projectDir },
+    { name: "gate", args: ["gate", ...options], cwd: workDir },
+  ];
+}
+
+/**
+ * Runs one check with the standards' command.
+ *
+ * @param {Runner} runner
+ * @param {Check} check
+ * @returns {Result}
+ */
+function runCheck(runner, { args, cwd }) {
+  const spawnOptions = { cwd, encoding: /** @type {const} */ ("utf8") };
+  if (!runner.shell) return spawnSync(runner.file, [...runner.args, ...args], spawnOptions);
+  const line = [runner.file, ...args.map((value) => `"${value}"`)].join(" ");
   return spawnSync(line, { ...spawnOptions, shell: true });
 }
 
 /**
- * Why the push was blocked: the end of the gate's output, where it names what failed.
+ * What a failed check reported: the end of its output, where it names what failed.
  *
- * @param {import("node:child_process").SpawnSyncReturns<string>} result
+ * @param {string} name
+ * @param {Result} result
  */
-function blockedMessage(result) {
+function failureReport(name, result) {
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`;
   const tail = output.trimEnd().split("\n").slice(-OUTPUT_LINES).join("\n");
-  return `Push blocked: the gate failed.\nFix what it reports, then push again.\n\n${tail}\n`;
+  return `--- ${name} ---\n${tail}\n`;
 }
 
 /**
- * Runs the gate for a push; returns the exit code for the hook.
+ * Runs every check CI runs, for a push; returns the exit code for the hook.
+ * Every check runs even after one fails, so one push shows all there is to fix.
  *
  * @param {string} projectDir
  * @param {Notice} notice
@@ -165,23 +212,28 @@ function blockedMessage(result) {
 export function gateBeforePush(projectDir, notice) {
   const settings = gateSettings(projectDir);
   const workDir = resolve(projectDir, settings?.folder ?? ".");
-  const runner = gateRunner(workDir, projectDir, settings?.version);
+  const runner = standardsRunner(workDir, projectDir, settings?.version);
   if (!settings || !runner) {
     notice(
-      `dovindustries: no ${WORKFLOW} with a version here, so the gate did not run before this push.`,
+      `dovindustries: no ${WORKFLOW} with a version here, so the checks did not run before this push.`,
     );
     return 0;
   }
   const base = baseCommit(projectDir, settings.branch);
-  const options = ["--format", settings.format, "--lint", settings.lint].map((value) =>
-    value.replaceAll("$BASE", base),
-  );
-  const result = runGate(runner, options, workDir);
-  if (result.status !== 0) {
-    process.stderr.write(blockedMessage(result));
+  const reason = largeChangeReason(projectDir, base);
+  if (reason) notice(`dovindustries: change size not checked. Large-change: ${reason}`);
+  const checks = ciChecks(settings, { projectDir, workDir, base, sizeExempt: Boolean(reason) });
+  const failures = checks.flatMap((check) => {
+    const result = runCheck(runner, check);
+    return result.status === 0 ? [] : [failureReport(check.name, result)];
+  });
+  if (failures.length) {
+    process.stderr.write(
+      `Push blocked: a check failed.\nFix what it reports, then push again.\n\n${failures.join("\n")}`,
+    );
     return 2;
   }
-  notice("dovindustries: the gate passed before this push.");
+  notice("dovindustries: every check passed before this push.");
   return 0;
 }
 

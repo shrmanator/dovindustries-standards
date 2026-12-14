@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- The push hook runs every check CI runs, not only the gate: the standards
+  are up to date, the change and its Python files are within the size limits,
+  and the gate passes. Nothing is skipped when CI can't run. Every check runs
+  even after one fails, so one push shows all there is to fix.
+- A commit line `Large-change: <reason>` skips the change-size limit before a
+  push, as the `large-change` label does on a pull request. A line with no
+  reason skips nothing.
+- `--check` and sync leave alone a file git ignores inside `.dovindustries/`,
+  such as Ruff's cache, rather than calling it out of date or deleting it.
+
 ## 0.7.0
 
 - The gate runs before every push, from any agent or person, not only in

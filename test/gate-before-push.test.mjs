@@ -10,11 +10,13 @@ const HOOK = join(REPO_ROOT, "hooks/gate-before-push.mjs");
 const WORKFLOW = ".github/workflows/dovindustries.yml";
 const CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
 
-// Stands in for the installed standards: logs how it was run, and fails when
-// a "fail" file exists.
-const FAKE_CLI = `import { appendFileSync, existsSync } from "node:fs";
+// Stands in for the installed standards: logs how it was run, and fails the
+// commands named in the GATE_FAIL file, such as "gate" or "change-size".
+const FAKE_CLI = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
+const [command] = process.argv.slice(2);
 appendFileSync(process.env.GATE_LOG, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + "\\n");
-if (existsSync(process.env.GATE_FAIL)) { console.log("lint: 2 problems in app/page.tsx"); process.exit(1); }
+const failing = existsSync(process.env.GATE_FAIL) ? readFileSync(process.env.GATE_FAIL, "utf8") : "";
+if (failing.split(" ").includes(command)) { console.log(command + ": 2 problems in app/page.tsx"); process.exit(1); }
 `;
 
 /** A repository whose app is in frontend/, on a branch one commit past main. */
@@ -46,10 +48,10 @@ jobs:
 }
 
 /** Runs the hook as Claude Code would, for one Bash command. */
-function hook(dir, command, { fail = false } = {}) {
+function hook(dir, command, { fail = "" } = {}) {
   const log = join(dir, "gate.log");
-  const failFlag = join(dir, fail ? "fail" : "no-fail");
-  if (fail) write(dir, { fail: "" });
+  const failFlag = join(dir, "fail");
+  write(dir, { fail });
   const result = spawnSync("node", [HOOK], {
     input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
     encoding: "utf8",
@@ -86,7 +88,7 @@ describe("gate before push: which commands are pushes", () => {
   });
 });
 
-describe("gate before push: running the gate CI runs", () => {
+describe("gate before push: running the checks CI runs", () => {
   test("reads the version, folder and scripts from the CI workflow", () => {
     assert.deepEqual(gateSettings(project()), {
       version: "v0.6.0",
@@ -97,36 +99,69 @@ describe("gate before push: running the gate CI runs", () => {
     });
   });
 
-  test("runs the gate in the app's folder, against the commit the branch started from", () => {
+  test("runs every check CI runs, each in CI's folder, against the branch's base", () => {
     const dir = project();
-    const base = spawnSync("git", ["rev-parse", "HEAD~1"], { cwd: dir, encoding: "utf8" });
+    const sha = spawnSync("git", ["rev-parse", "HEAD~1"], {
+      cwd: dir,
+      encoding: "utf8",
+    }).stdout.trim();
 
     const result = hook(dir, "git push -u origin dov/branch");
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /the gate passed before this push/);
-    assert.equal(result.runs.length, 1);
-    assert.equal(result.runs[0].cwd, join(dir, "frontend"));
-    const sha = base.stdout.trim();
-    assert.deepEqual(result.runs[0].args, [
-      "gate",
-      "--format",
-      `format:changed ${sha}`,
-      "--lint",
-      `lint:changed ${sha}`,
-    ]);
+    assert.match(result.stdout, /every check passed before this push/);
+    assert.deepEqual(
+      result.runs.map(({ cwd, args }) => [
+        cwd === dir ? "root" : cwd.slice(dir.length + 1),
+        ...args,
+      ]),
+      [
+        ["root", "--check"],
+        ["root", "change-size", "--base", sha],
+        ["root", "file-size", "--base", sha],
+        ["frontend", "gate", "--format", `format:changed ${sha}`, "--lint", `lint:changed ${sha}`],
+      ],
+    );
   });
 
-  test("blocks the push when the gate fails, and says what failed", () => {
-    const result = hook(project(), "git push", { fail: true });
+  test("blocks the push when any check fails, and says what failed", () => {
+    for (const failing of ["gate", "change-size", "--check", "file-size"]) {
+      const result = hook(project(), "git push", { fail: failing });
 
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /^Push blocked: the gate failed\./);
-    assert.match(result.stderr, /lint: 2 problems in app\/page\.tsx/);
+      assert.equal(result.status, 2, failing);
+      assert.match(result.stderr, /^Push blocked: a check failed\./);
+      assert.ok(result.stderr.includes(`${failing}: 2 problems in app/page.tsx`), failing);
+    }
+  });
+
+  test("runs every check even after one fails, so one push shows all there is to fix", () => {
+    const result = hook(project(), "git push", { fail: "change-size gate" });
+
+    assert.equal(result.runs.length, 4);
+    assert.match(result.stderr, /--- change size ---[\s\S]*--- gate ---/);
+  });
+
+  test("skips only the change-size limit for a commit that gives a reason", () => {
+    const dir = project();
+    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
+
+    const result = hook(dir, "git push", { fail: "change-size" });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /change size not checked\. Large-change: mechanical rename/);
+    assert.ok(!result.runs.some(({ args }) => args[0] === "change-size"));
+    assert.equal(result.runs.length, 3);
+  });
+
+  test("doesn't skip the size limit for a Large-change line with no reason", () => {
+    const dir = project();
+    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change:");
+
+    assert.equal(hook(dir, "git push", { fail: "change-size" }).status, 2);
   });
 
   test("runs nothing for a command that isn't a push", () => {
-    const result = hook(project(), "git status", { fail: true });
+    const result = hook(project(), "git status", { fail: "gate" });
 
     assert.equal(result.status, 0);
     assert.deepEqual(result.runs, []);
@@ -136,6 +171,6 @@ describe("gate before push: running the gate CI runs", () => {
     const result = hook(tempDir(), "git push");
 
     assert.equal(result.status, 0);
-    assert.match(JSON.parse(result.stdout).systemMessage, /the gate did not run/);
+    assert.match(JSON.parse(result.stdout).systemMessage, /the checks did not run/);
   });
 });
