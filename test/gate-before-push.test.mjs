@@ -191,6 +191,30 @@ describe("gate before push: the large-change escape", () => {
 });
 
 describe("gate before push: where the standards' command comes from", () => {
+  test("stops, and says how to update, when the installed standards aren't the pinned version", () => {
+    const dir = project();
+    write(dir, {
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.5.1"}',
+      "frontend/yarn.lock": "",
+    });
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /installed v0\.5\.1, but the project pins v0\.6\.0/);
+    assert.match(result.stderr, /Run `yarn install` in frontend/);
+    assert.deepEqual(result.runs, [], "nothing ran on the outdated copy");
+  });
+
+  test("runs the installed standards when they are the pinned version", () => {
+    const dir = project();
+    write(dir, {
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
+    });
+
+    assert.equal(hook(dir, "git push").status, 0);
+  });
+
   test("in the standards' own repository, runs its own command", () => {
     const dir = project();
     write(dir, {

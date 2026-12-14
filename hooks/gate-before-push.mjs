@@ -23,7 +23,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fixHints } from "./fix-hints.mjs";
 
@@ -144,6 +144,55 @@ function standardsRunner(workDir, projectDir, version) {
     : { file: npx[0], args: npx.slice(1), shell: false };
 }
 
+/** Lockfile, then the command that installs what it pins. */
+const INSTALLS = [
+  ["pnpm-lock.yaml", "pnpm install"],
+  ["yarn.lock", "yarn install"],
+  ["package-lock.json", "npm install"],
+];
+
+/**
+ * The version in a package's own package.json; null when it can't be read.
+ *
+ * @param {string} packageDir
+ * @returns {string | null}
+ */
+function installedVersion(packageDir) {
+  try {
+    return JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")).version ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} appDir */
+const installCommand = (appDir) =>
+  INSTALLS.find(([file]) => existsSync(join(appDir, file)))?.[1] ?? "npm install";
+
+/**
+ * Why the installed standards can't be trusted: they aren't the version the
+ * project pins, so the checks would run outdated rules. null when they match,
+ * or when either version is unknown.
+ *
+ * @param {Runner} runner
+ * @param {string | undefined} version The version the CI workflow pins, such as "v0.9.0".
+ * @param {string} projectDir
+ */
+function outdatedInstall(runner, version, projectDir) {
+  const pinned = version?.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
+  const cli = runner.shell ? "" : (runner.args[0] ?? "");
+  if (!pinned || !cli.includes("node_modules")) return null;
+  const packageDir = dirname(dirname(cli));
+  const installed = installedVersion(packageDir);
+  if (!installed || installed === pinned) return null;
+  const appDir = resolve(packageDir, "../../..");
+  return (
+    `This clone has @dovindustries/standards installed v${installed}, but the project pins` +
+    ` v${pinned}, so the checks would run outdated rules. Run \`${installCommand(appDir)}\` in` +
+    ` ${relative(projectDir, appDir) || "the project root"}, then push again.\n`
+  );
+}
+
 /** @typedef {(message: string) => void} Notice */
 
 /** @type {Notice} A message Claude Code shows the person. */
@@ -237,6 +286,11 @@ export function gateBeforePush(projectDir, notice) {
       `dovindustries: no ${WORKFLOW} with a version here, so the checks did not run before this push.`,
     );
     return 0;
+  }
+  const outdated = outdatedInstall(runner, settings.version, projectDir);
+  if (outdated) {
+    process.stderr.write(`Push blocked: ${outdated}`);
+    return 2;
   }
   const base = baseCommit(projectDir, settings.branch);
   const reason = largeChangeReason(projectDir, base);

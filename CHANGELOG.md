@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1
+
+- The push hook stops when a clone's installed standards aren't the version
+  the project pins, and says how to update: "This clone has
+  @dovindustries/standards installed v0.5.1, but the project pins v0.9.0 …
+  Run `npm install`". It used to run the outdated copy, which failed for
+  confusing reasons after an upgrade.
+
 ## 0.9.0
 
 - Failures say how to fix them. When the write hook or the push hook reports
