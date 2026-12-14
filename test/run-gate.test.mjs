@@ -143,6 +143,31 @@ describe("gateCommands()", () => {
   });
 });
 
+describe("running the tests once", () => {
+  const runsPytest = (commands) => commands.filter((command) => command.includes("pytest"));
+
+  test("skips the Python half's pytest when the npm test script already runs it", () => {
+    const dir = tempDir();
+    write(dir, {
+      "package.json": JSON.stringify({
+        scripts: { "format:check": "x", lint: "x", test: "python -m pytest -q" },
+      }),
+      "pyproject.toml": GATE_FILES["pyproject.toml"],
+    });
+
+    const commands = gateCommands(dir);
+    assert.deepEqual(runsPytest(commands), [], "no second pytest run");
+    assert.ok(commands.some((command) => command.join(" ") === "npm run test"));
+  });
+
+  test("keeps pytest when the npm test script runs something else", () => {
+    const dir = tempDir();
+    write(dir, GATE_FILES);
+
+    assert.deepEqual(runsPytest(gateCommands(dir)), [["python3", "-m", "pytest"]]);
+  });
+});
+
 describe("starting a command", () => {
   test("on Windows, starts a package manager through its shell, as one string", () => {
     // npm, pnpm and yarn are .cmd scripts there, which only cmd.exe can start.

@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { gateProblems, TYPECHECK_SCRIPT, usesPyright } from "./gate.mjs";
+import { gateProblems, npmScripts, TYPECHECK_SCRIPT, usesPyright } from "./gate.mjs";
 import { isPythonProject } from "./standards.mjs";
 
 export const USAGE = `Usage: dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
@@ -68,11 +68,14 @@ function javascriptCommands(projectDir, scripts) {
   return [run(format, formatArgs), ...typecheck, run(lint, lintArgs), run("test")];
 }
 
-/** @param {string} projectDir */
-function pythonCommands(projectDir) {
+/**
+ * @param {string} projectDir
+ * @param {boolean} testsRun True when the npm test script already runs pytest.
+ */
+function pythonCommands(projectDir, testsRun) {
   const types = usesPyright(projectDir) ? ["pyright"] : ["mypy", "."];
-  const checks = [["ruff", "check", "."], ["ruff", "format", "--check", "."], types, ["pytest"]];
-  return checks.map((check) => ["python3", "-m", ...check]);
+  const checks = [["ruff", "check", "."], ["ruff", "format", "--check", "."], types];
+  return [...checks, ...(testsRun ? [] : [["pytest"]])].map((check) => ["python3", "-m", ...check]);
 }
 
 /**
@@ -84,9 +87,12 @@ function pythonCommands(projectDir) {
  */
 export function gateCommands(projectDir, scripts = {}) {
   const chosen = { ...DEFAULT_SCRIPTS, ...scripts };
+  const javascript = existsSync(join(projectDir, "package.json"));
+  // A project whose npm test script is its Python suite runs it once, not twice.
+  const testsRun = javascript && /\bpytest\b/.test(String(npmScripts(projectDir).test ?? ""));
   return [
-    ...(existsSync(join(projectDir, "package.json")) ? javascriptCommands(projectDir, chosen) : []),
-    ...(isPythonProject(projectDir) ? pythonCommands(projectDir) : []),
+    ...(javascript ? javascriptCommands(projectDir, chosen) : []),
+    ...(isPythonProject(projectDir) ? pythonCommands(projectDir, testsRun) : []),
   ];
 }
 

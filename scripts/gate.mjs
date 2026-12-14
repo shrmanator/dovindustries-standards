@@ -20,7 +20,7 @@ const TEST_MARKERS = ["tests", "test", "conftest.py"];
  * @param {string} projectDir
  * @returns {Record<string, unknown>}
  */
-function npmScripts(projectDir) {
+export function npmScripts(projectDir) {
   try {
     const scripts = JSON.parse(readIfExists(join(projectDir, "package.json"))).scripts;
     return scripts && typeof scripts === "object" ? scripts : {};

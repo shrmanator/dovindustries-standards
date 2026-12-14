@@ -46,7 +46,7 @@ instructions.
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.5.1 setup
+   npx github:shrmanator/dovindustries-standards#v0.5.2 setup
    ```
 
 3. Do what it lists under "Still to do", then run the gate and commit.
@@ -73,7 +73,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.5.1
+npx github:shrmanator/dovindustries-standards#v0.5.2
 ```
 
 This puts:
@@ -100,7 +100,7 @@ can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <f
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.5.1
+pnpm add -D github:shrmanator/dovindustries-standards#v0.5.2
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -193,9 +193,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.5.1
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.5.2
     with:
-      version: v0.5.1
+      version: v0.5.2
 ```
 
 It runs, in order:
@@ -211,7 +211,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.5.1 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.5.2 gate`.
 
 Settings, all optional, under `with:`:
 

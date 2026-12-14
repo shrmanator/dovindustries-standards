@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- The gate runs a project's tests once. Where the npm `test` script is the
+  Python suite (`pytest`), the Python half no longer runs pytest a second time.
+
 ## 0.5.1
 
 - The gate runs on Windows. npm, pnpm and yarn are `.cmd` scripts there,
