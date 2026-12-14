@@ -2,10 +2,10 @@
 
 **Rules your coding agents read. Checks they can't skip.**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/checkpoints-dark.svg">
-  <img alt="Four checkpoints: the rules before an agent writes, a lint hook as it writes, the gate before it pushes, and CI on the pull request." src="docs/assets/checkpoints-light.svg" width="640">
-</picture>
+1. **Before it writes:** the rules, in `AGENTS.md`.
+2. **As it writes:** each file is linted the moment it's saved.
+3. **Before it pushes:** the full gate runs; a failure blocks the push.
+4. **On the pull request:** CI runs the gate again.
 
 ## Start
 
