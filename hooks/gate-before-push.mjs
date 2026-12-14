@@ -140,7 +140,7 @@ function runGate(runner, options, workDir) {
 function blockedMessage(result) {
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`;
   const tail = output.trimEnd().split("\n").slice(-OUTPUT_LINES).join("\n");
-  return `The dovindustries gate failed, so this push was blocked. Fix what it reports, then push again.\n\n${tail}\n`;
+  return `Push blocked: the gate failed.\nFix what it reports, then push again.\n\n${tail}\n`;
 }
 
 /**

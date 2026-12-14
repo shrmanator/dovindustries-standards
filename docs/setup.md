@@ -1,0 +1,215 @@
+# Setting up a project
+
+The [README](../README.md) has the short version. This is the whole of it: what
+`setup` does, and each step by hand.
+
+## A new project
+
+1. Create the app with the framework's own tool, in a git repository. For a
+   Python project, a `pyproject.toml` is enough.
+2. From the project root:
+
+   ```sh
+   npx github:shrmanator/dovindustries-standards#v0.6.1 setup
+   ```
+
+3. Do what it lists under "Still to do", then run the gate and commit.
+
+`setup` runs [step 1](#1-add-the-rules-and-checklists) below, then adds what the gate and CI are missing:
+
+- **JavaScript or TypeScript:** the gate's `package.json` scripts, and the
+  standards' copies and lockfile in `.prettierignore`. It lists the tools to
+  install, with the project's package manager, which picks their versions.
+- **Python:** `[tool.ruff]`, `[tool.mypy]` and `[tool.pytest.ini_options]` in
+  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`, which CI
+  installs.
+- **CI:** `.github/workflows/dovindustries.yml`, at a repository root.
+
+The project owns these files, so `setup` only adds: a script, table, line or
+workflow that is there is never changed. The ESLint config is code, so `setup`
+lists what it lacks instead of editing it. Running `setup` again changes
+nothing, so it is safe on an existing project too.
+
+## An existing project, by hand
+
+### 1. Add the rules and checklists
+
+From the project root:
+
+```sh
+npx github:shrmanator/dovindustries-standards#v0.6.1
+```
+
+This puts:
+
+- **The rules** in `AGENTS.md`, between `dovindustries-standards` start and end
+  markers. It creates the file if needed and never touches anything outside
+  the markers.
+- **The checklists, hooks and shared Ruff config** (Python projects) in
+  `.dovindustries/`. Sync owns that folder.
+- **An `@AGENTS.md` line in `CLAUDE.md`**, creating the file if needed. Most
+  agents read `AGENTS.md` on their own; Claude Code doesn't when a
+  `CLAUDE.md` exists, and this line is its own documented fix.
+- **Two hooks in `.claude/settings.json`**, keeping any settings already
+  there. Claude Code lints each file as it is written, and runs the gate before
+  every `git push`, blocking the push when the gate fails. The push hook runs
+  what CI runs, read from `.github/workflows/dovindustries.yml`, so it needs no
+  CI minutes. It is set to block when it crashes or times out too, so a broken
+  hook never lets a push through.
+
+Commit the result. If the project has its own write hook that lints, remove it
+so files aren't linted twice.
+
+Agents that read `AGENTS.md` get the rules with no more setup. Any other tool
+can run the hooks directly: `node .dovindustries/hooks/lint-on-write.mjs <file>`
+lints a file, and the gate command runs the gate.
+
+### 2. Turn on lint
+
+**TypeScript.** Install the package:
+
+```sh
+pnpm add -D github:shrmanator/dovindustries-standards#v0.6.1
+```
+
+Then use it in `eslint.config.mjs`, alongside the project's existing config:
+
+```js
+import {
+  boundaries,
+  importCycles,
+  noSilencing,
+  thresholds,
+  typescriptRules,
+} from "@dovindustries/standards/eslint";
+
+const source = ["{app,components,hooks,lib}/**/*.{ts,tsx}"];
+
+// The project's existing config registers the TypeScript parser, the
+// "@typescript-eslint" plugin and an import plugin ("import-x" here).
+export default [
+  { files: source, rules: { ...thresholds, ...typescriptRules } },
+  { files: source, ...importCycles("import-x") },
+  { files: ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"], ...noSilencing },
+  ...boundaries([
+    {
+      name: "auth",
+      files: source,
+      allowIn: ["lib/auth/**"],
+      syntax: [
+        "MemberExpression[object.property.name='auth']",
+        "VariableDeclarator > ObjectPattern > Property[key.name='auth']",
+      ],
+      message: "Auth calls belong in lib/auth/. Use getCurrentUser().",
+    },
+    {
+      name: "ai",
+      files: source,
+      allowIn: ["lib/ai/**"],
+      imports: ["example-ai-sdk"],
+      message: "AI model calls belong in lib/ai/.",
+    },
+  ]),
+];
+```
+
+`typescriptRules` bans `any` and unused code (names starting with `_` are
+allowed). `importCycles()` bans circular imports; pass the name the project's
+import plugin is registered under. `imports` takes package names and covers
+their subpaths, `import()` and `require()`. `syntax` takes ESLint selectors (see ESLint's own docs) for vendor calls that don't show up as an import.
+
+**Python.** Create `ruff.toml` in the project root:
+
+```toml
+extend = ".dovindustries/ruff.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"example_db".msg = "database boundary: database calls belong in app/db/."
+
+[lint.per-file-ignores]
+"app/db/**" = ["TID251"]
+```
+
+The hook lints a file only when the project has the linter set up; otherwise it
+skips quietly. It uses the ESLint install and Ruff config nearest the file, so
+an app in a subfolder is linted with its own setup. It reports problems and
+never edits the file.
+
+### 3. Set up the quality gate
+
+Every project's gate has four checks: format, types, lint and tests.
+
+- **JavaScript or TypeScript:** `package.json` scripts named `format:check`,
+  `lint` and `test`, plus `typecheck` when there is a `tsconfig.json`.
+- **Python:** a Ruff config (lint and format), a pyright or mypy config
+  (types), and tests (a `tests/` folder or a pytest config). mypy must have
+  `check_untyped_defs = true` or `strict = true`; without one, mypy skips the
+  body of every function that has no type hints.
+
+### 4. Add the CI checks
+
+Create `.github/workflows/dovindustries.yml`:
+
+```yaml
+name: dovindustries
+
+on:
+  pull_request:
+    # labeled/unlabeled: adding or removing the large-change label re-runs the size check.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.6.1
+    with:
+      version: v0.6.1
+```
+
+It runs, in order:
+
+- `--check`, at the repository root: fails if the project's copy of the
+  standards is out of date.
+- `change-size`, on pull requests: fails over 1000 lines. Added lines count in
+  full and removed lines count a quarter. Lockfiles, the standards' own copies,
+  and files marked `linguist-generated` in `.gitattributes` aren't counted.
+  Label a pull request `large-change` to skip it.
+- `file-size`, on pull requests: fails if a Python file the change adds or
+  edits is over 400 lines of code. Ruff has no rule for file length.
+- `gate`, in `working-directory`: the project's format check, type check,
+  lint and tests. It refuses to run while one is missing, and every check
+  runs even after one fails. Run it locally too:
+  `npx github:shrmanator/dovindustries-standards#v0.6.1 gate`.
+
+Settings, all optional, under `with:`:
+
+- **`working-directory`** (default `.`): the folder with the code, if it isn't
+  the repository root. The rules stay at the root, where agents read them.
+- **`format`** (default `format:check`): the format-check script and its
+  arguments. `$BASE` stands for the commit to compare with, so existing code
+  can check changed files only: `format:changed $BASE`.
+- **`lint`** (default `lint`): the lint script and its arguments, with `$BASE`
+  as for `format`: `lint:changed $BASE`.
+- **`install`** (default: chosen from the lockfile): the command that installs
+  dependencies. By default, pnpm, yarn or npm by lockfile, then
+  `requirements-dev.txt` or `requirements.txt`.
+- **`node-version`** (default: the newest LTS): the Node version. Pin it, so a
+  new Node release can't change your tests under you.
+- **`python-version`** (default: the newest 3.x): the Python version.
+
+For existing code, check format and lint on changed files only: new and
+edited files must be clean, and the backlog is fixed as it is touched. A Python project's
+dependencies must include its tools: Ruff, the type checker and pytest.
+
+## Updating a project
+
+Change the version in the commands above, run step 1 again, and commit. Projects
+move to a new version when they choose, so a change here never breaks another
+project's build without warning.
+
+## Why the files are copied in
+
+Every agent, every session and CI read the repository's own files, but not
+plugins or settings installed on someone's machine. Copying the files in works
+everywhere, and the `--check` step keeps the copies honest.

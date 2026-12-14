@@ -7,12 +7,12 @@ import { codeBlocks, hasRuff, REPO_ROOT, runScript, tempProject } from "./helper
 
 const skip = !hasRuff && "no Ruff";
 
-/** A Python project set up exactly as the README says: synced, then extended. */
+/** A Python project set up exactly as the setup guide says: synced, then extended. */
 function pythonProject() {
   const project = tempProject("pyproject.toml");
   runScript("scripts/cli.mjs", [project]);
-  const readme = readFileSync(join(REPO_ROOT, "README.md"), "utf8");
-  writeFileSync(join(project, "ruff.toml"), codeBlocks(readme, "toml")[0]);
+  const guide = readFileSync(join(REPO_ROOT, "docs/setup.md"), "utf8");
+  writeFileSync(join(project, "ruff.toml"), codeBlocks(guide, "toml")[0]);
   return project;
 }
 

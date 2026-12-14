@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- A new front page: what the standards do, the four checkpoints, a real
+  blocked push, and the one command to start. The step-by-step setup moved to
+  `docs/setup.md`, and how to change a standard to `CONTRIBUTING.md`.
+- The push hook's message is shorter: "Push blocked: the gate failed.", then
+  what the gate reported.
+
 ## 0.6.0
 
 - The gate runs before every push. Sync adds a second Claude Code hook that

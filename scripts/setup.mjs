@@ -71,7 +71,9 @@ function planWorkflow(projectDir, languages) {
   if (!existsSync(join(projectDir, ".git"))) {
     return {
       changes: [],
-      todo: ['Add the CI workflow: see "Add the CI checks" in the dovindustries-standards README.'],
+      todo: [
+        'Add the CI workflow: see "Add the CI checks" in docs/setup.md of the dovindustries-standards repo.',
+      ],
     };
   }
   const text = workflowText(projectDir, languages);

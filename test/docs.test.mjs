@@ -10,22 +10,25 @@ import { codeBlocks, REPO_ROOT, tempDir } from "./helpers.mjs";
 
 const read = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
 const README = read("README.md");
+const SETUP = read("docs/setup.md");
+// Everything that tells a project which version to pin.
+const PINNING_DOCS = README + SETUP;
 const SKILL = read("standards/checklists/dovindustries-boundaries-guide.md");
 const { version } = JSON.parse(read("package.json"));
 
 const eslintExample = (markdown) =>
   codeBlocks(markdown, "js").find((block) => block.includes("boundaries("));
 
-describe("README and skill examples", () => {
-  test("the README and the skill show the same examples", () => {
-    assert.equal(eslintExample(README), eslintExample(SKILL));
-    assert.deepEqual(codeBlocks(README, "toml"), codeBlocks(SKILL, "toml"));
+describe("setup guide and skill examples", () => {
+  test("the setup guide and the skill show the same examples", () => {
+    assert.equal(eslintExample(SETUP), eslintExample(SKILL));
+    assert.deepEqual(codeBlocks(SETUP, "toml"), codeBlocks(SKILL, "toml"));
   });
 
   test("the ESLint example works as written", async () => {
     const helper = pathToFileURL(join(REPO_ROOT, "eslint/index.mjs")).href;
     const file = join(tempDir(), "eslint.config.mjs");
-    writeFileSync(file, eslintExample(README).replace("@dovindustries/standards/eslint", helper));
+    writeFileSync(file, eslintExample(SETUP).replace("@dovindustries/standards/eslint", helper));
     const { default: example } = await import(pathToFileURL(file).href);
     // What the example expects the project's existing config to register.
     const existing = {
@@ -48,19 +51,30 @@ describe("README and skill examples", () => {
 });
 
 describe("versions", () => {
-  test("every version the README tells projects to pin is the current one", () => {
-    const pins = README.matchAll(/(?:dovindustries-standards(?:#|\/\S*@)|version: )v([\d.]+)/g);
+  test("every version the docs tell projects to pin is the current one", () => {
+    const pins = PINNING_DOCS.matchAll(
+      /(?:dovindustries-standards(?:#|\/\S*@)|version: )v([\d.]+)/g,
+    );
     const pinned = [...pins].map((m) => m[1]);
 
     assert.ok(pinned.length > 0);
     assert.deepEqual([...new Set(pinned)], [version]);
   });
 
-  test("the workflow the README tells projects to call exists", () => {
-    const paths = [...README.matchAll(/uses: shrmanator\/dovindustries-standards\/(\S+)@/g)];
+  test("the workflow the docs tell projects to call exists", () => {
+    const paths = [...PINNING_DOCS.matchAll(/uses: shrmanator\/dovindustries-standards\/(\S+)@/g)];
 
     assert.ok(paths.length > 0);
     for (const [, path] of paths) assert.ok(existsSync(join(REPO_ROOT, path)), path);
+  });
+
+  test("every picture and link in the README points at a file that exists", () => {
+    const targets = [...README.matchAll(/(?:src|srcset)="([^"]+)"|\]\(([^)#]+)\)/g)]
+      .map((match) => match[1] ?? match[2])
+      .filter((target) => !/^https?:/.test(target));
+
+    assert.ok(targets.length > 0);
+    for (const target of targets) assert.ok(existsSync(join(REPO_ROOT, target)), target);
   });
 
   test("the changelog has an entry for the current version", () => {

@@ -121,7 +121,7 @@ describe("gate before push: running the gate CI runs", () => {
     const result = hook(project(), "git push", { fail: true });
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /push was blocked/);
+    assert.match(result.stderr, /^Push blocked: the gate failed\./);
     assert.match(result.stderr, /lint: 2 problems in app\/page\.tsx/);
   });
 

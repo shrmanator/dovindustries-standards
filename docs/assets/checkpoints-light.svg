@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 560" width="640" height="560" role="img" aria-label="Four checkpoints: the rules before an agent writes, a lint hook as it writes, the gate before it pushes, and CI on the pull request.">
+<line x1="30" y1="73.0" x2="30" y2="487.0" stroke="#d1d9e0" stroke-width="2" stroke-dasharray="3 6"/>
+<circle cx="30" cy="73.0" r="17" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+<text x="30" y="79.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0969da">1</text>
+<rect x="64" y="12" width="574" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="88" y="46" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="17" fill="#59636e">AGENTS.md</text>
+<text x="88" y="82" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="26" font-weight="600" fill="#1f2328">Before it writes</text>
+<text x="88" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">The rules every agent reads before it starts.</text>
+<circle cx="30" cy="211.0" r="17" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+<text x="30" y="217.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0969da">2</text>
+<rect x="64" y="150" width="574" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="88" y="184" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="17" fill="#59636e">lint hook</text>
+<text x="88" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="26" font-weight="600" fill="#1f2328">As it writes</text>
+<text x="88" y="252" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">Lints each file the moment it is saved.</text>
+<rect x="422.8" y="165" width="197.2" height="28" rx="14" fill="none" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="521.4" y="184" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1a7f37">fixed on the spot</text>
+<circle cx="30" cy="349.0" r="17" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+<text x="30" y="355.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0969da">3</text>
+<rect x="64" y="288" width="574" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="88" y="322" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="17" fill="#59636e">gate hook</text>
+<text x="88" y="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="26" font-weight="600" fill="#1f2328">Before it pushes</text>
+<text x="88" y="390" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">Format, types, lint and tests. No CI needed.</text>
+<rect x="470.8" y="303" width="149.2" height="28" rx="14" fill="none" stroke="#cf222e" stroke-width="1.5"/>
+<text x="545.4" y="322" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#cf222e">push blocked</text>
+<circle cx="30" cy="487.0" r="17" fill="#f6f8fa" stroke="#0969da" stroke-width="2"/>
+<text x="30" y="493.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#0969da">4</text>
+<rect x="64" y="426" width="574" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0"/>
+<text x="88" y="460" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="17" fill="#59636e">CI</text>
+<text x="88" y="496" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="26" font-weight="600" fill="#1f2328">On the pull request</text>
+<text x="88" y="528" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="20" fill="#59636e">The same gate, plus limits on change size.</text>
+<rect x="461.2" y="441" width="158.8" height="28" rx="14" fill="none" stroke="#cf222e" stroke-width="1.5"/>
+<text x="540.6" y="460" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#cf222e">merge flagged</text>
+</svg>

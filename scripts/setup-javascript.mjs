@@ -94,7 +94,7 @@ function prettierIgnore(projectDir, formatCheck) {
 /** @param {string} projectDir */
 function eslintProblem(projectDir) {
   const config = readdirSync(projectDir).find((name) => ESLINT_CONFIG.test(name));
-  const howTo = 'see "Turn on lint" in the dovindustries-standards README';
+  const howTo = 'see "Turn on lint" in docs/setup.md of the dovindustries-standards repo';
   if (!config) return `Add an ESLint config that uses the shared rules: ${howTo}.`;
   return readIfExists(join(projectDir, config)).includes(`${STANDARDS_PACKAGE}/eslint`)
     ? null

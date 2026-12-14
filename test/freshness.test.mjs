@@ -62,7 +62,11 @@ const PLACEHOLDER_HOST =
   /^https?:\/\/([\w-]+\.)?(example\.com|localhost|yoursite\.com|link\.com|library\.com|project\.com|sponsor\.com)\b|^https?:\/\/github\.com\/(user|sponsors\/user)(\/|$)/;
 
 test("the shared docs link to no outside page", () => {
-  const files = [...docFiles(), join(REPO_ROOT, "README.md")];
+  const files = [
+    ...docFiles(),
+    ...markdownFiles(join(REPO_ROOT, "docs")),
+    ...["README.md", "CONTRIBUTING.md"].map((file) => join(REPO_ROOT, file)),
+  ];
   const hits = files.flatMap((file) =>
     readFileSync(file, "utf8")
       .split("\n")
