@@ -44,6 +44,24 @@ describe("sync", () => {
     assert.deepEqual(commands(project), [HOOK_COMMAND]);
   });
 
+  test("registers the gate-before-push hook, set to block a push when it fails", () => {
+    const [group, ...others] = settingsOf(synced()).hooks.PreToolUse;
+
+    assert.deepEqual(others, []);
+    assert.equal(group.matcher, "Bash");
+    const [hook] = group.hooks;
+    assert.equal(
+      hook.command,
+      'node "$CLAUDE_PROJECT_DIR/.dovindustries/hooks/gate-before-push.mjs"',
+    );
+    assert.equal(
+      hook.onFailure,
+      "block",
+      "a crash or timeout must block, not let the push through",
+    );
+    assert.equal(hook.if, "Bash(git *)");
+  });
+
   test("adds the shared Ruff config only to Python projects", () => {
     const python = tempProject("pyproject.toml");
     runScript(SYNC, [python]);
@@ -168,7 +186,7 @@ describe("sync --check", () => {
     assert.match(result.stderr, /out of date: rules in AGENTS\.md/);
     assert.match(result.stderr, /missing: the "@AGENTS\.md" line in CLAUDE\.md/);
     assert.match(result.stderr, /out of date: \.dovindustries\/checklists\//);
-    assert.match(result.stderr, /out of date: lint-on-write hook/);
+    assert.match(result.stderr, /out of date: the hooks in \.claude\/settings\.json/);
     assert.match(
       result.stderr,
       /run: npx github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+/,

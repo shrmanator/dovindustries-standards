@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- The gate runs before every push. Sync adds a second Claude Code hook that
+  runs the gate CI runs, read from `.github/workflows/dovindustries.yml`, when
+  an agent runs `git push`, and blocks the push when it fails. It needs no CI
+  minutes, and it is set to block when it crashes or times out, so a broken
+  hook never lets a push through. Projects pick it up when they sync.
+
 ## 0.5.2
 
 - The gate runs a project's tests once. Where the npm `test` script is the

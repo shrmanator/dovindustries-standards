@@ -1,29 +1,56 @@
 /**
- * Registers the lint-on-write hook in a project's `.claude/settings.json`,
- * keeping every other setting as it was.
+ * Registers the standards' hooks in a project's `.claude/settings.json`,
+ * keeping every other setting as it was: lint each file as it is written, and
+ * run the gate before a push.
  */
 import { existsSync, readFileSync } from "node:fs";
 
 /**
- * @typedef {{ type?: string, command?: string, timeout?: number }} Hook
+ * @typedef {{ type?: string, command?: string, timeout?: number, if?: string,
+ *   onFailure?: string }} Hook
  * @typedef {{ matcher?: string, hooks: Hook[] }} HookGroup
- * @typedef {{ hooks?: { PostToolUse?: HookGroup[], [event: string]: unknown },
+ * @typedef {{ hooks?: { [event: string]: HookGroup[] | undefined },
  *   [key: string]: unknown }} Settings
+ * @typedef {{ event: string, script: string, group: HookGroup }} ManagedHook
  */
 
-const HOOK_SCRIPT = ".dovindustries/hooks/lint-on-write.mjs";
+/**
+ * @param {string} script
+ * @returns {string} A command that runs from the project root even after the
+ *   agent changes directory.
+ */
+const command = (script) => `node "$CLAUDE_PROJECT_DIR/.dovindustries/hooks/${script}"`;
 
-/** Runs from the project root even after the agent changes directory. */
-export const HOOK_GROUP = {
-  matcher: "Edit|MultiEdit|Write",
-  hooks: [
-    {
-      type: "command",
-      command: `node "$CLAUDE_PROJECT_DIR/${HOOK_SCRIPT}"`,
-      timeout: 60,
+/** @type {ManagedHook[]} */
+export const MANAGED_HOOKS = [
+  {
+    event: "PostToolUse",
+    script: "lint-on-write.mjs",
+    group: {
+      matcher: "Edit|MultiEdit|Write",
+      hooks: [{ type: "command", command: command("lint-on-write.mjs"), timeout: 60 }],
     },
-  ],
-};
+  },
+  {
+    event: "PreToolUse",
+    script: "gate-before-push.mjs",
+    group: {
+      matcher: "Bash",
+      hooks: [
+        {
+          type: "command",
+          // Spares other commands the spawn; the script checks for a push itself.
+          if: "Bash(git *)",
+          command: command("gate-before-push.mjs"),
+          // The whole gate can take minutes; a slow one must still block.
+          timeout: 1800,
+          // A crash or a timeout blocks the push, rather than letting it through.
+          onFailure: "block",
+        },
+      ],
+    },
+  },
+];
 
 /**
  * @param {unknown} value
@@ -32,12 +59,16 @@ export const HOOK_GROUP = {
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
- * Matches the current hook and the one older versions put in `.claude/hooks/`.
+ * Matches the current entry for a script and any older one, such as those
+ * older versions put in `.claude/hooks/`.
  *
- * @param {Hook} hook
+ * @param {string} script
+ * @returns {(hook: Hook) => boolean}
  */
-const isOurs = (hook) =>
-  typeof hook?.command === "string" && /dovindustries[^"\s]*lint-on-write\.mjs/.test(hook.command);
+const isOurs = (script) => (hook) =>
+  typeof hook?.command === "string" &&
+  hook.command.includes("dovindustries") &&
+  hook.command.includes(script);
 
 /**
  * Why the settings can't be updated safely, or null when they can.
@@ -48,14 +79,16 @@ function shapeProblem(settings) {
   if (!isObject(settings)) return "it is not a JSON object";
   if (settings.hooks === undefined) return null;
   if (!isObject(settings.hooks)) return '"hooks" is not an object';
-  const groups = settings.hooks.PostToolUse;
-  if (groups === undefined) return null;
-  if (!Array.isArray(groups)) return '"hooks.PostToolUse" is not a list';
-  return groups.every(
-    (/** @type {unknown} */ group) => isObject(group) && Array.isArray(group.hooks),
-  )
-    ? null
-    : 'an entry in "hooks.PostToolUse" has no "hooks" list';
+  for (const { event } of MANAGED_HOOKS) {
+    const groups = settings.hooks[event];
+    if (groups === undefined) continue;
+    if (!Array.isArray(groups)) return `"hooks.${event}" is not a list`;
+    const valid = groups.every(
+      (/** @type {unknown} */ group) => isObject(group) && Array.isArray(group.hooks),
+    );
+    if (!valid) return `an entry in "hooks.${event}" has no "hooks" list`;
+  }
+  return null;
 }
 
 /**
@@ -77,25 +110,32 @@ export function readSettings(path) {
 }
 
 /**
- * True when the current hook entry is registered exactly once.
+ * True when each of the standards' hooks is registered exactly once, as current.
  *
  * @param {Settings} settings
  */
-export function hasCurrentHook(settings) {
-  const groups = settings.hooks?.PostToolUse ?? [];
-  const ours = groups.flatMap((group) => group.hooks.filter(isOurs).map(() => group));
-  return ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(HOOK_GROUP);
+export function hasCurrentHooks(settings) {
+  return MANAGED_HOOKS.every(({ event, script, group }) => {
+    const groups = settings.hooks?.[event] ?? [];
+    const ours = groups.flatMap((entry) => entry.hooks.filter(isOurs(script)).map(() => entry));
+    return ours.length === 1 && JSON.stringify(ours[0]) === JSON.stringify(group);
+  });
 }
 
 /**
- * Settings with any older entry for the hook replaced by the current one.
+ * Settings with any older entry for the standards' hooks replaced by the
+ * current ones.
  *
  * @param {Settings} settings
  * @returns {Settings}
  */
-export function withCurrentHook(settings) {
-  const others = (settings.hooks?.PostToolUse ?? [])
-    .map((group) => ({ ...group, hooks: group.hooks.filter((hook) => !isOurs(hook)) }))
-    .filter((group) => group.hooks.length > 0);
-  return { ...settings, hooks: { ...settings.hooks, PostToolUse: [...others, HOOK_GROUP] } };
+export function withCurrentHooks(settings) {
+  const hooks = { ...settings.hooks };
+  for (const { event, script, group } of MANAGED_HOOKS) {
+    const others = (hooks[event] ?? [])
+      .map((entry) => ({ ...entry, hooks: entry.hooks.filter((hook) => !isOurs(script)(hook)) }))
+      .filter((entry) => entry.hooks.length > 0);
+    hooks[event] = [...others, group];
+  }
+  return { ...settings, hooks };
 }

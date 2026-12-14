@@ -46,7 +46,7 @@ instructions.
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.5.2 setup
+   npx github:shrmanator/dovindustries-standards#v0.6.0 setup
    ```
 
 3. Do what it lists under "Still to do", then run the gate and commit.
@@ -73,7 +73,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.5.2
+npx github:shrmanator/dovindustries-standards#v0.6.0
 ```
 
 This puts:
@@ -81,26 +81,31 @@ This puts:
 - **The rules** in `AGENTS.md`, between `dovindustries-standards` start and end
   markers. It creates the file if needed and never touches anything outside
   the markers.
-- **The checklists, write hook and shared Ruff config** (Python projects) in
+- **The checklists, hooks and shared Ruff config** (Python projects) in
   `.dovindustries/`. Sync owns that folder.
 - **An `@AGENTS.md` line in `CLAUDE.md`**, creating the file if needed. Most
   agents read `AGENTS.md` on their own; Claude Code doesn't when a
   `CLAUDE.md` exists, and this line is its own documented fix.
-- **The write hook in `.claude/settings.json`**, keeping any settings already
-  there, so Claude Code lints each file as it is written.
+- **Two hooks in `.claude/settings.json`**, keeping any settings already
+  there. Claude Code lints each file as it is written, and runs the gate before
+  every `git push`, blocking the push when the gate fails. The push hook runs
+  what CI runs, read from `.github/workflows/dovindustries.yml`, so it needs no
+  CI minutes. It is set to block when it crashes or times out too, so a broken
+  hook never lets a push through.
 
 Commit the result. If the project has its own write hook that lints, remove it
 so files aren't linted twice.
 
 Agents that read `AGENTS.md` get the rules with no more setup. Any other tool
-can run the write hook directly: `node .dovindustries/hooks/lint-on-write.mjs <file>`.
+can run the hooks directly: `node .dovindustries/hooks/lint-on-write.mjs <file>`
+lints a file, and the gate command runs the gate.
 
 ### 2. Turn on lint
 
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.5.2
+pnpm add -D github:shrmanator/dovindustries-standards#v0.6.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -193,9 +198,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.5.2
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.6.0
     with:
-      version: v0.5.2
+      version: v0.6.0
 ```
 
 It runs, in order:
@@ -211,7 +216,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.5.2 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.6.0 gate`.
 
 Settings, all optional, under `with:`:
 

@@ -17,7 +17,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
-import { hasCurrentHook, readSettings, withCurrentHook } from "./settings.mjs";
+import { hasCurrentHooks, readSettings, withCurrentHooks } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
 
 const SYNC_COMMAND = `npx github:shrmanator/dovindustries-standards#v${version}`;
@@ -29,10 +29,11 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards file-size --base <ref>
 
   Puts the dovindustries standards into <project-dir> (default: the current
-  folder): the rules into AGENTS.md, the checklists and hook into
+  folder): the rules into AGENTS.md, the checklists and hooks into
   .dovindustries/, an "@AGENTS.md" line into CLAUDE.md (Claude Code does
-  not read AGENTS.md when a CLAUDE.md exists), and the write hook into
-  .claude/settings.json.
+  not read AGENTS.md when a CLAUDE.md exists), and two hooks into
+  .claude/settings.json: lint each file as it is written, and run the gate
+  before a push.
 
   --check   Change nothing; exit 1 if the project's copy is out of date (for
             CI). The gate command checks that the gate is complete.
@@ -111,8 +112,8 @@ function check({ projectDir, settingsPath, expected }) {
     ...outdatedFiles(projectDir, expected).map(([path]) => `out of date: ${path}`),
     ...staleFiles(projectDir, expected).map((path) => `no longer part of the standards: ${path}`),
   ];
-  if (!hasCurrentHook(settingsOrFail(settingsPath))) {
-    problems.push("out of date: lint-on-write hook in .claude/settings.json");
+  if (!hasCurrentHooks(settingsOrFail(settingsPath))) {
+    problems.push("out of date: the hooks in .claude/settings.json");
   }
   if (problems.length) fail(`${problems.join("\n")}\n\nTo update, run: ${SYNC_COMMAND}`);
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
@@ -145,9 +146,9 @@ function sync({ projectDir, settingsPath, expected }) {
   for (const path of staleFiles(projectDir, expected))
     removeWithEmptyFolders(join(projectDir, path));
   writeInstructions(projectDir);
-  if (!hasCurrentHook(settings)) {
+  if (!hasCurrentHooks(settings)) {
     mkdirSync(dirname(settingsPath), { recursive: true });
-    writeFileSync(settingsPath, `${JSON.stringify(withCurrentHook(settings), null, 2)}\n`);
+    writeFileSync(settingsPath, `${JSON.stringify(withCurrentHooks(settings), null, 2)}\n`);
   }
   process.stdout.write(`dovindustries standards v${version} added to ${projectDir}\n`);
 }
