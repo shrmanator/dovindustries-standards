@@ -12,8 +12,7 @@ push:
 - Format, types, lint and tests pass.
 
 What it can't check: naming, abstraction and design. Those take judgment, so
-they are written in the project's `AGENTS.md`, the file agents read before they
-start, and left to review.
+they are written in the project's `AGENTS.md`.
 
 ## Start
 
