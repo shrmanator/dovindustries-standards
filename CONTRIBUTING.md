@@ -9,7 +9,8 @@
    standards (`AGENTS.md`, `.dovindustries/`, `.claude/`): the repo follows
    its own rules, and CI fails while the copy is out of date.
 5. Run `node scripts/cli.mjs gate`: format check, type check, lint and tests.
-6. Push to `master`. CI runs the same shared workflow projects use, then tags
+6. Push to `master`. The push hook runs every check first, as in any project;
+   then CI runs the same shared workflow projects use, and tags
    the new version `v<version>`.
 
 Development needs Node 22 or later, and Ruff for the Python

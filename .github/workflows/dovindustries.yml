@@ -1,3 +1,5 @@
+# The same name every project's checks use, so the push hook reads it here too
+# and runs these checks before every push from this repository.
 name: CI
 
 on:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- The standards' own repository runs every check before every push, like the
+  projects: its CI workflow now has the name projects use
+  (`dovindustries.yml`), and the push hook runs the repository's own command,
+  since it can't install itself as a package.
+
 ## 0.8.1
 
 - When Claude Code's push hook blocks a command that also commits, it says so:

@@ -106,8 +106,24 @@ function baseCommit(projectDir, branch) {
 /** @typedef {import("node:child_process").SpawnSyncReturns<string>} Result */
 
 /**
+ * The standards' own command, when this is the standards' own repository,
+ * which can't install itself as a package; null anywhere else.
+ *
+ * @param {string} projectDir
+ */
+function ownCli(projectDir) {
+  try {
+    const { name } = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8"));
+    return name === "@dovindustries/standards" ? join(projectDir, "scripts/cli.mjs") : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * How to run the standards' command: the project's installed copy where there
- * is one, which needs no shell on any system, or else the pinned version.
+ * is one, or the standards' own in their repository, which need no shell on
+ * any system; or else the pinned version.
  *
  * @param {string} workDir
  * @param {string} projectDir
@@ -115,7 +131,8 @@ function baseCommit(projectDir, branch) {
  * @returns {Runner | null}
  */
 function standardsRunner(workDir, projectDir, version) {
-  const cli = [workDir, projectDir].map((dir) => join(dir, INSTALLED_CLI)).find(existsSync);
+  const installed = [workDir, projectDir].map((dir) => join(dir, INSTALLED_CLI));
+  const cli = installed.find(existsSync) ?? ownCli(projectDir);
   if (cli) return { file: process.execPath, args: [cli], shell: false };
   if (!version) return null;
   const npx = ["npx", "--yes", `${STANDARDS}#${version}`];

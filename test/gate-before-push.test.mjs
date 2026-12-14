@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { gateSettings, isPush } from "../hooks/gate-before-push.mjs";
@@ -147,7 +147,9 @@ describe("gate before push: running the checks CI runs", () => {
     assert.equal(result.runs.length, 4);
     assert.match(result.stderr, /--- change size ---[\s\S]*--- gate ---/);
   });
+});
 
+describe("gate before push: the large-change escape", () => {
   test("skips only the change-size limit for a commit that gives a reason", () => {
     const dir = project();
     git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
@@ -172,6 +174,23 @@ describe("gate before push: running the checks CI runs", () => {
 
     assert.equal(result.status, 0);
     assert.deepEqual(result.runs, []);
+  });
+});
+
+describe("gate before push: where the standards' command comes from", () => {
+  test("in the standards' own repository, runs its own command", () => {
+    const dir = project();
+    write(dir, {
+      "package.json": JSON.stringify({ name: "@dovindustries/standards" }),
+      "scripts/cli.mjs": FAKE_CLI,
+      [`frontend/${CLI}`]: "",
+    });
+    rmSync(join(dir, "frontend", CLI));
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.runs.length, 4);
   });
 
   test("says so, rather than staying silent, where there is no gate to run", () => {
