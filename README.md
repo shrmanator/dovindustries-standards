@@ -1,6 +1,6 @@
 # dovindustries standards
 
-Shared coding rules for AI agents, and the checks that enforce them.
+Coding rules and automatic checks for AI agents.
 
 ## Start
 
