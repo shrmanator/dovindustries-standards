@@ -1,7 +1,5 @@
 # dovindustries standards
 
-**Rules your coding agents read. Checks they can't skip.**
-
 Shared coding rules for AI agents, and the checks that enforce them.
 
 ## Start
