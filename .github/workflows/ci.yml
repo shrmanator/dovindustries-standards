@@ -18,7 +18,8 @@ jobs:
       install: npm ci && pip install ruff # the tests run Ruff
 
   # Projects run the gate on Windows too, where npm, pnpm and yarn are .cmd
-  # scripts. These tests start real npm scripts, so only Windows can show it.
+  # scripts and git runs hooks through its own shell. These tests start real
+  # npm scripts and real pushes, so only Windows can show it.
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -29,7 +30,7 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: pip install ruff # the test helpers require Ruff in CI
-      - run: node --test test/run-gate.test.mjs
+      - run: node --test test/run-gate.test.mjs test/git-hook.test.mjs
 
   # Tags each new version once its checks pass, so projects can pin it.
   tag:

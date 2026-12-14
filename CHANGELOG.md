@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- The gate runs before every push, from any agent or person, not only in
+  Claude Code. Sync installs a git pre-push hook in the clone it runs in, and
+  git refuses the push when the gate fails. A pre-push hook of the project's
+  own, or a hooks folder set with `core.hooksPath`, is left alone, and sync
+  says so.
+- Claude Code's push hook now runs the gate only where git's hook won't (not
+  installed, or `--no-verify`), so a push runs the gate once.
+
 ## 0.6.1
 
 - A new front page: what the standards do, the four checkpoints, a real

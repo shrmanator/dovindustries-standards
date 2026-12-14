@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 /**
- * Runs the project's gate before an agent pushes, and blocks the push when it
- * fails.
+ * Runs the project's gate before a push, and blocks the push when it fails.
  *
- * Claude Code sends the Bash command as JSON on stdin (`tool_input.command`).
- * Anything other than a `git push` goes ahead untouched. For a push, the hook
- * runs the gate CI runs, as `.github/workflows/dovindustries.yml` defines it:
- * the standards version, the folder, and the format and lint scripts, with
+ * It runs the gate CI runs, as `.github/workflows/dovindustries.yml` defines
+ * it: the standards version, the folder, and the format and lint scripts, with
  * $BASE as the commit the branch started from. So a push that passes here
  * passes the same checks on GitHub, and no push depends on CI minutes.
  *
- * Exit code 2 blocks the push, with the end of the gate's output on stderr for
- * the agent to fix. The settings mark this hook to block when it crashes or
- * times out too, so a broken hook never lets a push through.
+ * Two callers:
+ * - Git's pre-push hook runs it with `--git`, for every push from any agent or
+ *   person. Sync installs that hook in each clone.
+ * - Claude Code's hook sends the Bash command as JSON on stdin
+ *   (`tool_input.command`). It runs the gate for a `git push` only where git's
+ *   own hook won't: where that hook isn't installed, or the push skips it with
+ *   `--no-verify`. The settings mark it to block when it crashes or times out
+ *   too, so a broken hook never lets a push through.
+ *
+ * Exit code 2 blocks the push, with the end of the gate's output on stderr.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -115,8 +119,17 @@ function gateRunner(workDir, projectDir, version) {
     : { file: npx[0], args: npx.slice(1), shell: false };
 }
 
-/** @param {string} message */
-const warn = (message) => process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+/** @typedef {(message: string) => void} Notice */
+
+/** @type {Notice} A message Claude Code shows the person. */
+const claudeNotice = (message) => {
+  process.stdout.write(`${JSON.stringify({ systemMessage: message })}\n`);
+};
+
+/** @type {Notice} Git shows a hook's stderr beside the push. */
+const gitNotice = (message) => {
+  process.stderr.write(`${message}\n`);
+};
 
 /**
  * Runs the gate with the format and lint scripts CI uses.
@@ -147,13 +160,14 @@ function blockedMessage(result) {
  * Runs the gate for a push; returns the exit code for the hook.
  *
  * @param {string} projectDir
+ * @param {Notice} notice
  */
-export function gateBeforePush(projectDir) {
+export function gateBeforePush(projectDir, notice) {
   const settings = gateSettings(projectDir);
   const workDir = resolve(projectDir, settings?.folder ?? ".");
   const runner = gateRunner(workDir, projectDir, settings?.version);
   if (!settings || !runner) {
-    warn(
+    notice(
       `dovindustries: no ${WORKFLOW} with a version here, so the gate did not run before this push.`,
     );
     return 0;
@@ -167,7 +181,7 @@ export function gateBeforePush(projectDir) {
     process.stderr.write(blockedMessage(result));
     return 2;
   }
-  warn("dovindustries: the gate passed before this push.");
+  notice("dovindustries: the gate passed before this push.");
   return 0;
 }
 
@@ -180,7 +194,35 @@ function readCommand() {
   }
 }
 
+/**
+ * True when this clone's git pre-push hook runs this script, so a push runs
+ * the gate there.
+ *
+ * @param {string} projectDir
+ */
+export function gitHookRunsGate(projectDir) {
+  const path = git(projectDir, ["rev-parse", "--git-path", "hooks/pre-push"]);
+  if (path.status !== 0) return false;
+  const hook = resolve(projectDir, path.stdout.trim());
+  return existsSync(hook) && readFileSync(hook, "utf8").includes("gate-before-push.mjs");
+}
+
+/**
+ * The Claude Code hook: gate a push that git's own hook won't.
+ *
+ * @param {string} projectDir
+ */
+function claudeHook(projectDir) {
+  const command = readCommand();
+  if (!isPush(command)) return 0;
+  const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
+  return gitHookRunsGate(projectDir) && !skipsGitHook
+    ? 0
+    : gateBeforePush(projectDir, claudeNotice);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const projectDir = resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd());
-  process.exitCode = isPush(readCommand()) ? gateBeforePush(projectDir) : 0;
+  process.exitCode = process.argv.includes("--git")
+    ? gateBeforePush(process.cwd(), gitNotice)
+    : claudeHook(resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd()));
 }

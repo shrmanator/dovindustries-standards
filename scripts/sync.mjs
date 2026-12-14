@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { installGitHook } from "./git-hook.mjs";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHooks, readSettings, withCurrentHooks } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
@@ -150,7 +151,10 @@ function sync({ projectDir, settingsPath, expected }) {
     mkdirSync(dirname(settingsPath), { recursive: true });
     writeFileSync(settingsPath, `${JSON.stringify(withCurrentHooks(settings), null, 2)}\n`);
   }
+  // The clone's own git hook: local, never committed, so --check skips it.
+  const hookNote = installGitHook(projectDir);
   process.stdout.write(`dovindustries standards v${version} added to ${projectDir}\n`);
+  if (hookNote) process.stdout.write(`${hookNote}\n`);
 }
 
 /**
