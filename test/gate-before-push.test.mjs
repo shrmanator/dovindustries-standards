@@ -134,6 +134,13 @@ describe("gate before push: running the checks CI runs", () => {
     }
   });
 
+  test("says that nothing in a blocked command ran, so a commit before the push didn't either", () => {
+    const result = hook(project(), 'git commit -qm "x" && git push', { fail: "gate" });
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /None of this command ran, so the commit didn't happen either/);
+  });
+
   test("runs every check even after one fails, so one push shows all there is to fix", () => {
     const result = hook(project(), "git push", { fail: "change-size gate" });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- When Claude Code's push hook blocks a command that also commits, it says so:
+  Claude Code runs none of a blocked command, so the commit didn't happen
+  either. Commit on its own, then push.
+
 ## 0.8.0
 
 - The push hook runs every check CI runs, not only the gate: the standards

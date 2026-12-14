@@ -268,9 +268,15 @@ function claudeHook(projectDir) {
   const command = readCommand();
   if (!isPush(command)) return 0;
   const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
-  return gitHookRunsGate(projectDir) && !skipsGitHook
-    ? 0
-    : gateBeforePush(projectDir, claudeNotice);
+  if (gitHookRunsGate(projectDir) && !skipsGitHook) return 0;
+  const status = gateBeforePush(projectDir, claudeNotice);
+  // Claude Code blocks the whole Bash command, not only its push.
+  if (status === 2 && /\bgit\b[^;&|]*\bcommit\b/.test(command)) {
+    process.stderr.write(
+      "\nNone of this command ran, so the commit didn't happen either. Commit on its own, then push once the checks pass.\n",
+    );
+  }
+  return status;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
