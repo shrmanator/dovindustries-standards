@@ -2,6 +2,10 @@
 
 Coding rules for AI agents.
 
+A rule an agent is told to follow is probably followed. A rule a program
+checks is known to be. So every rule a program can check is checked, on every
+push.
+
 ## Start
 
 ```sh
