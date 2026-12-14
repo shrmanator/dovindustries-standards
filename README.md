@@ -8,8 +8,7 @@ Coding rules for AI agents.
 npx github:shrmanator/dovindustries-standards#v0.6.1 setup
 ```
 
-Adds the rules, hooks and checks to any JavaScript, TypeScript or Python
-project. Safe to run again.
+Sets up any JavaScript, TypeScript or Python project to follow the rules.
 
 [The rules](standards/rules.md) · [Setup guide](docs/setup.md) ·
 [Changelog](CHANGELOG.md)
