@@ -1,14 +1,15 @@
 ### dovindustries standards
 
 A rule an agent is told to follow is probably followed. A rule a program
-checks is known to be. So on every push, it ensures:
+checks is known to be. So on every push, these standards ensure:
 
-- Files under 400 lines, functions under 75, complexity under 10.
-- No `any`, no unused code, no circular imports.
+- Files under 400 lines, complexity under 10, and functions under 75 lines
+  (50 statements in Python).
+- No unused code; in TypeScript, no `any` and no circular imports.
 - No silenced check without a written reason.
 - Format, types, lint and tests pass.
 
-What it can't check: naming, abstraction and design. Those take judgment, so
+What they can't check: naming, abstraction and design. Those take judgment, so
 they are written in the project's `AGENTS.md`.
 
 ### Start
