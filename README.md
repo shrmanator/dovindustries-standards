@@ -1,4 +1,4 @@
-# dovindustries standards
+### dovindustries standards
 
 A rule an agent is told to follow is probably followed. A rule a program
 checks is known to be. So every rule a program can check is checked, on every
@@ -12,7 +12,7 @@ push:
 What it can't check: naming, abstraction and design. Those take judgment, so
 they are written in the project's `AGENTS.md`.
 
-## Start
+### Start
 
 ```sh
 npx github:shrmanator/dovindustries-standards#v0.9.2 setup
