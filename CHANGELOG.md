@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1
+
+- The fix hint for the complexity rule asks for a split by job, each part
+  named for what it does, rules out a split made only to lower the number,
+  and points to the code smells checklist. It no longer suggests returning
+  early, which flattens nesting but leaves complexity as it was.
+
 ## 0.12.0
 
 - `setup` installs the tools the gate needs itself, with the project's

@@ -9,7 +9,8 @@
 
 const SPLIT_FUNCTION =
   "Split the function into smaller named steps that each do one thing. Don't join lines to fit.";
-const LESS_BRANCHING = "Return early, move each case into its own function, or use a lookup table.";
+const LESS_BRANCHING =
+  "Find the separate jobs this function does and move each into its own function, named for what it does. A long if/else chain can become a lookup table. Don't split at an arbitrary point just to lower the number. See .dovindustries/checklists/dovindustries-code-smells-checklist.md.";
 const NO_DEBUG_OUTPUT =
   "Remove the debug output, or use the project's logger. console.warn and console.error are allowed.";
 const IMPORT_CYCLE =

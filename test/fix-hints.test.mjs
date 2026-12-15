@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fixHints } from "../hooks/fix-hints.mjs";
 
@@ -10,6 +11,23 @@ describe("fix hints", () => {
 
     assert.match(fixHints(eslint), /no-explicit-any: Give it a real type/);
     assert.match(fixHints(ruff), /T201: Remove the debug print, or use the logging module/);
+  });
+
+  test("for complexity, asks for a split by job, not one that only lowers the number", () => {
+    const hint = fixHints("4:1 error Function 'run' has a complexity of 12  complexity");
+
+    assert.match(hint, /separate jobs/);
+    assert.match(hint, /Don't split at an arbitrary point/);
+    assert.match(hint, /\.dovindustries\/checklists\/dovindustries-code-smells-checklist\.md/);
+    assert.ok(
+      existsSync(
+        new URL(
+          "../.dovindustries/checklists/dovindustries-code-smells-checklist.md",
+          import.meta.url,
+        ),
+      ),
+      "the checklist it points to is synced",
+    );
   });
 
   test("gives each hint once, however often its rule fired", () => {

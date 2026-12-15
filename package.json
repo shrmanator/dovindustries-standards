@@ -1,6 +1,6 @@
 {
   "name": "@dovindustries/standards",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Shared coding standards and automatic checks for dovindustries projects",
   "type": "module",
   "exports": {
