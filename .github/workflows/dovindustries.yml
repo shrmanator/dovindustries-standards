@@ -54,3 +54,36 @@ jobs:
             git tag "$tag"
             git push origin "$tag"
           fi
+
+  # Publishes each new version to npm, so anyone can install it. Trusted
+  # publishing: npm checks this run's identity with GitHub, so no token is
+  # stored anywhere. The first version is published by hand, once (see
+  # CONTRIBUTING.md); until then this step only says so.
+  publish:
+    needs: tag
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: https://registry.npmjs.org
+      - name: Publish this version to npm
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if ! npm view "$name" version >/dev/null 2>&1; then
+            echo "::notice::$name isn't on npm yet. Publish the first version by hand; see CONTRIBUTING.md."
+            exit 0
+          fi
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm."
+            exit 0
+          fi
+          # Trusted publishing needs a newer npm than Node 22 ships with.
+          npm install --global npm@11
+          npm publish

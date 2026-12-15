@@ -17,7 +17,7 @@ they are written in the project's `AGENTS.md`.
 ## Start
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.9.1 setup
+npx github:shrmanator/dovindustries-standards#v0.9.2 setup
 ```
 
 Sets up any JavaScript, TypeScript or Python project: it writes the rules into

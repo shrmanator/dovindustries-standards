@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+- The standards are open source, under the MIT license, and ready to publish
+  to npm as `@dovindustries/standards`. CI publishes each new version through
+  npm's trusted publishing once the first one is published by hand; see
+  CONTRIBUTING.md.
+
 ## 0.9.1
 
 - The push hook stops when a clone's installed standards aren't the version
