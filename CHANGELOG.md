@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- The bear has an iridescent sheen: its colour shifts along diagonal bands,
+  pink through purple and blue to teal, in the standard terminal colours.
+
 ## 0.11.0
 
 - `setup` opens with the dovindustries bear, in purple, at half the size of

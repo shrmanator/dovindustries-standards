@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.11.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.11.1 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -37,7 +37,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.11.0
+npx github:shrmanator/dovindustries-standards#v0.11.1
 ```
 
 This puts:
@@ -78,7 +78,7 @@ lints a file, and the gate command runs the gate.
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.11.0
+pnpm add -D github:shrmanator/dovindustries-standards#v0.11.1
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -171,9 +171,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.11.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.11.1
     with:
-      version: v0.11.0
+      version: v0.11.1
 ```
 
 It runs, in order:
@@ -189,7 +189,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.11.0 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.11.1 gate`.
 
 Settings, all optional, under `with:`:
 
