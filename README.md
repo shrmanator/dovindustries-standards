@@ -1,8 +1,7 @@
 ### dovindustries standards
 
 A rule an agent is told to follow is probably followed. A rule a program
-checks is known to be. So every rule a program can check is checked, on every
-push:
+checks is known to be. So on every push, it ensures:
 
 - Files under 400 lines, functions under 75, complexity under 10.
 - No `any`, no unused code, no circular imports.
