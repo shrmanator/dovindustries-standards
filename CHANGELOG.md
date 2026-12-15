@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0
+
+- With no ESLint config, `setup` asks whether to create one that extends the
+  shared rules, and installs their plugins. Only a person at a terminal is
+  asked; programs and CI never are. It runs ESLint on the new config, and if
+  ESLint cannot load it, puts `package.json`, the lockfile and the config
+  back as they were and says why.
+- For an existing ESLint config, `setup` gives the exact lines and install
+  command to add the shared rules. It still never edits the file.
+- `setup` stops, changing nothing, if a file it would change has edits git
+  has not committed, so git can always undo it.
+
 ## 0.13.0
 
 - `@dovindustries/standards/eslint/recommended` is the whole ESLint rule set,

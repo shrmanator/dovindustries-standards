@@ -7,14 +7,15 @@
  * there; running it again changes nothing. It works out every change before
  * writing any, so a file it can't read leaves the project as it was.
  */
-import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { askToCreate, createConfig, HOW_TO, INSTALL_FILES } from "./setup-eslint.mjs";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
 import { isPythonProject, readIfExists, version } from "./standards.mjs";
 import { bear } from "./bear.mjs";
-import { howToStart } from "./run-gate.mjs";
+import { lastLines, runQuietly } from "./run-quietly.mjs";
 import { withSpinner } from "./spinner.mjs";
 import { done, paint } from "./style.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
@@ -101,6 +102,7 @@ function plan(projectDir) {
     changes: plans.flatMap((part) => part.changes),
     todo: plans.flatMap((part) => part.todo),
     install: plans.find((part) => part.install)?.install,
+    eslint: plans.find((part) => part.eslint)?.eslint,
   };
 }
 
@@ -114,43 +116,55 @@ function plan(projectDir) {
  */
 async function install(command, projectDir) {
   const tools = command.slice(command.indexOf("-D") + 1).join(", ");
-  const { file, args, shell } = howToStart(command);
-  const result = await withSpinner(
-    `Installing ${tools}`,
-    () =>
-      new Promise((resolveRun) => {
-        const child = spawn(file, args, {
-          cwd: projectDir,
-          shell,
-          stdio: ["ignore", "pipe", "pipe"],
-        });
-        let output = "";
-        child.stdout.on("data", (chunk) => (output += chunk));
-        child.stderr.on("data", (chunk) => (output += chunk));
-        child.on("error", (error) => resolveRun({ status: 1, output: error.message }));
-        child.on("close", (status) => resolveRun({ status, output }));
-      }),
-  );
+  const result = await withSpinner(`Installing ${tools}`, () => runQuietly(command, projectDir));
   if (result.status === 0) return { done: `Installed ${tools}` };
-  const reason = result.output.trim().split("\n").slice(-3).join(" ");
-  return { todo: `Install the tools: ${command.join(" ")} (it failed: ${reason})` };
+  return {
+    todo: `Install the tools: ${command.join(" ")} (it failed: ${lastLines(result.output)})`,
+  };
 }
+
+/** @typedef {{ done?: string, todo?: string }} StepResult */
 
 /**
  * @param {SetupPlan} result
- * @param {{ done?: string, todo?: string }} installed
+ * @param {StepResult[]} steps What setup ran after writing its files, in order.
  */
-function report({ changes, todo: planned }, installed) {
-  const todo = [...(installed.todo ? [installed.todo] : []), ...planned];
+function report({ changes, todo: planned }, steps) {
+  const todo = [...steps.flatMap((step) => (step.todo ? [step.todo] : [])), ...planned];
   const lines = [
     ...changes.map(({ path, summary }) => done(`${path}: ${summary}`)),
-    ...(installed.done ? [done(installed.done)] : []),
+    ...steps.flatMap((step) => (step.done ? [done(step.done)] : [])),
   ];
   if (!lines.length) lines.push(done("Nothing to set up: the gate's files are in place."));
   if (todo.length) {
     lines.push("", paint("bold", "Next:"), ...todo.map((item, i) => `  ${i + 1}. ${item}`));
   }
   process.stdout.write(`\n${lines.join("\n")}\n`);
+}
+
+/**
+ * Stops before writing anything if a file setup would change has edits git
+ * has not committed, so that git can always undo setup. Outside a git
+ * repository there is nothing to check against.
+ *
+ * @param {string} projectDir
+ * @param {SetupPlan} result
+ */
+function refuseUncommitted(projectDir, result) {
+  const installs = result.install || result.eslint ? INSTALL_FILES : [];
+  const paths = [...result.changes.map(({ path }) => path), ...installs];
+  if (!paths.length) return;
+  const status = spawnSync("git", ["status", "--porcelain", "--", ...paths], {
+    cwd: projectDir,
+    encoding: "utf8",
+  });
+  const dirty = status.status === 0 ? status.stdout.split("\n").filter(Boolean) : [];
+  if (dirty.length) {
+    const files = dirty.map((line) => line.slice(3)).join(", ");
+    fail(
+      `setup changed nothing: ${files} ${dirty.length > 1 ? "have" : "has"} changes git has not committed. Commit or stash them first, so git can undo whatever setup changes.`,
+    );
+  }
 }
 
 /**
@@ -183,39 +197,68 @@ async function installTools(command, { projectDir, skipInstall }) {
 }
 
 /**
+ * Adds the shared ESLint config if the plan says the project has none and the
+ * person said yes. The config loads the standards package, so it waits until
+ * the tools have installed.
+ *
+ * @param {string[] | undefined} addDev
+ * @param {{ projectDir: string, create: boolean, installed: StepResult }} options
+ * @returns {Promise<StepResult>}
+ */
+export async function eslintStep(addDev, { projectDir, create, installed }) {
+  if (!addDev) return {};
+  if (create && !installed.todo) return createConfig(projectDir, addDev);
+  const how = create
+    ? "run setup again once the tools have installed"
+    : "run setup at a terminal and answer yes";
+  return { todo: `Add an ESLint config with the shared rules: ${how}, or ${HOW_TO}.` };
+}
+
+/** @returns {SetupPlan} */
+function planOrFail(/** @type {string} */ projectDir) {
+  try {
+    return plan(projectDir);
+  } catch (error) {
+    return fail(`setup changed nothing: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+const HELP = `Usage: dovindustries-standards setup [project-dir]
+
+  Syncs the standards, then adds what the project's gate and CI are missing:
+  package.json scripts and .prettierignore lines, or pyproject.toml tables and
+  requirements-dev.txt lines, and the CI workflow, and installs the tools the
+  gate needs with the project's package manager. With no ESLint config, it
+  asks whether to add one with the shared rules. It never changes what is
+  already there, and lists what is left to do by hand. Running it again
+  changes nothing.
+
+  It stops before changing a file that has edits git has not committed, so
+  git can undo everything it does.
+
+  --no-install   Leave installing the tools to you; setup says how.
+`;
+
+/**
  * @param {string[]} args
  * @returns {Promise<void>}
  */
 export async function runSetup(args) {
   if (args.includes("--help")) {
-    process.stdout.write(`Usage: dovindustries-standards setup [project-dir]
-
-  Syncs the standards, then adds what the project's gate and CI are missing:
-  package.json scripts and .prettierignore lines, or pyproject.toml tables and
-  requirements-dev.txt lines, and the CI workflow, and installs the tools the
-  gate needs with the project's package manager. It never changes what is
-  already there, and lists what is left to do by hand. Running it again
-  changes nothing.
-
-  --no-install   Leave installing the tools to you; setup says how.
-`);
+    process.stdout.write(HELP);
     return;
   }
   const { projectDir, skipInstall } = parseArgs(args);
   assertProject(projectDir);
-
-  /** @type {SetupPlan} */
-  let result;
-  try {
-    result = plan(projectDir);
-  } catch (error) {
-    fail(`setup changed nothing: ${error instanceof Error ? error.message : error}`);
-  }
+  const result = planOrFail(projectDir);
+  refuseUncommitted(projectDir, result);
   process.stdout.write(bear(process.stdout));
+  const create = Boolean(result.eslint) && !skipInstall && (await askToCreate());
   runSync([projectDir]);
   for (const { path, text } of result.changes) {
     mkdirSync(dirname(join(projectDir, path)), { recursive: true });
     writeFileSync(join(projectDir, path), text);
   }
-  report(result, await installTools(result.install, { projectDir, skipInstall }));
+  const installed = await installTools(result.install, { projectDir, skipInstall });
+  report(result, [installed, await eslintStep(result.eslint, { projectDir, create, installed })]);
 }

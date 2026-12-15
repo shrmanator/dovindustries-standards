@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { delimiter, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { gateProblems } from "../scripts/gate.mjs";
-import { runScript, tempDir, write } from "./helpers.mjs";
+import { fakeCommand, runScript, tempDir, write } from "./helpers.mjs";
 
 const CLI = "scripts/cli.mjs";
 const WORKFLOW = ".github/workflows/dovindustries.yml";
@@ -105,9 +105,29 @@ describe("setup, JavaScript", () => {
     assert.equal(readText(project, ".prettierignore"), "build/\n.dovindustries/\npnpm-lock.yaml\n");
   });
 
-  test("reports an ESLint config without the shared rules, and leaves it alone", () => {
+  test("creates no ESLint config without a yes, and says how to get one", () => {
     const project = newNextApp();
-    assert.match(setup(project).stdout, /eslint\.config\.mjs does not use the shared rules/);
+    rmSync(join(project, "eslint.config.mjs"));
+
+    assert.match(
+      setup(project).stdout,
+      /Add an ESLint config with the shared rules: run setup at a terminal and answer yes/,
+    );
+    assert.equal(existsSync(join(project, "eslint.config.mjs")), false);
+  });
+
+  test("says exactly what to add to an ESLint config without the shared rules, and leaves it alone", () => {
+    const project = newNextApp();
+    const { stdout } = setup(project);
+    assert.match(stdout, /eslint\.config\.mjs does not use the shared rules yet/);
+    assert.match(
+      stdout,
+      /`pnpm add -D typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript`/,
+    );
+    assert.match(
+      stdout,
+      /`import standards from "@dovindustries\/standards\/eslint\/recommended";` and `\{ extends: \[standards\] \}` last/,
+    );
     assert.equal(readText(project, "eslint.config.mjs"), "export default [];\n");
 
     write(project, { "eslint.config.mjs": 'import x from "@dovindustries/standards/eslint";\n' });
@@ -236,25 +256,16 @@ describe("setup, how it reads", () => {
 });
 
 describe("setup, installing the tools", () => {
-  /**
-   * A pnpm that records what it was asked to do, then exits with `exitCode`.
-   * Put first on PATH, so setup runs it in place of a real one.
-   */
-  function fakePnpm(exitCode) {
-    const bin = tempDir();
-    write(bin, {
-      "fake.mjs": `import { writeFileSync } from "node:fs";
+  /** A pnpm that records what it was asked to do, then exits with `exitCode`. */
+  const fakePnpm = (exitCode) =>
+    fakeCommand(
+      "pnpm",
+      `import { writeFileSync } from "node:fs";
 writeFileSync("pnpm-was-run-with.txt", process.argv.slice(2).join(" "));
 if (${exitCode}) console.error("ERR_PNPM_FETCH_404 no such package");
 process.exit(${exitCode});
 `,
-      pnpm: '#!/bin/sh\nexec node "$(dirname "$0")/fake.mjs" "$@"\n',
-      "pnpm.cmd": '@node "%~dp0fake.mjs" %*\r\n',
-    });
-    chmodSync(join(bin, "pnpm"), 0o755);
-    const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-    return { [pathKey]: `${bin}${delimiter}${process.env[pathKey]}` };
-  }
+    );
 
   test("installs them with the project's package manager", () => {
     const project = newNextApp();

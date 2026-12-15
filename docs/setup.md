@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.13.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.14.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -18,17 +18,26 @@ The [README](../README.md) has the short version. This is the whole of it: what
 `setup` runs [step 1](#1-add-the-rules-and-checklists) below, then adds what the gate and CI are missing:
 
 - **JavaScript or TypeScript:** the gate's `package.json` scripts, and the
-  standards' copies and lockfile in `.prettierignore`. It lists the tools to
-  install, with the project's package manager, which picks their versions.
+  standards' copies and lockfile in `.prettierignore`. It installs the gate's
+  tools with the project's package manager, which picks their versions
+  (`--no-install` lists them instead).
+- **ESLint:** with no ESLint config, it asks whether to create one with the
+  shared rules, and installs their plugins. Only a person at a terminal is
+  asked; programs and CI never are, so nothing is created on anyone's behalf.
+  If ESLint cannot load the new config, `setup` puts every file it changed
+  back as it was and says why.
 - **Python:** `[tool.ruff]`, `[tool.mypy]` and `[tool.pytest.ini_options]` in
   `pyproject.toml`, and the gate's tools in `requirements-dev.txt`, which CI
   installs.
 - **CI:** `.github/workflows/dovindustries.yml`, at a repository root.
 
 The project owns these files, so `setup` only adds: a script, table, line or
-workflow that is there is never changed. The ESLint config is code, so `setup`
-lists what it lacks instead of editing it. Running `setup` again changes
-nothing, so it is safe on an existing project too.
+workflow that is there is never changed. An existing ESLint config is code, so
+`setup` gives the lines to add instead of editing it. Running `setup` again
+changes nothing, so it is safe on an existing project too.
+
+`setup` stops before changing a file that has edits git has not committed, so
+`git restore` and `git clean` can always undo it.
 
 ## An existing project, by hand
 
@@ -37,7 +46,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.13.0
+npx github:shrmanator/dovindustries-standards#v0.14.0
 ```
 
 This puts:
@@ -79,7 +88,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D @dovindustries/standards@0.13.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D @dovindustries/standards@0.14.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -191,9 +200,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.13.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.14.0
     with:
-      version: v0.13.0
+      version: v0.14.0
 ```
 
 It runs, in order:
@@ -209,7 +218,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.13.0 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.14.0 gate`.
 
 Settings, all optional, under `with:`:
 

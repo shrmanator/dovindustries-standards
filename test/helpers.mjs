@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -52,7 +52,7 @@ export function runScript(script, args = [], { input, env, replaceEnv, cwd } = {
 }
 
 /**
- * Runs git in `repo` and fails the test if git fails.
+ * Runs git in `repo`, fails the test if git fails, and returns its output.
  *
  * @param {string} repo
  * @param {...string} args
@@ -63,6 +63,7 @@ export function git(repo, ...args) {
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
+  return result.stdout;
 }
 
 /**
@@ -108,3 +109,22 @@ export const hasRuff = spawnSync("ruff", ["--version"]).status === 0;
 
 // Locally the Ruff tests skip without Ruff; in CI a skip would be a false pass.
 if (process.env.CI && !hasRuff) throw new Error("Ruff must be installed in CI.");
+
+/**
+ * A stand-in for the program `name`, such as pnpm, that runs `script` (an
+ * ES module) instead. Returns the PATH that puts it first, to pass as `env`.
+ *
+ * @param {string} name
+ * @param {string} script
+ */
+export function fakeCommand(name, script) {
+  const bin = tempDir();
+  write(bin, {
+    "fake.mjs": script,
+    [name]: '#!/bin/sh\nexec node "$(dirname "$0")/fake.mjs" "$@"\n',
+    [`${name}.cmd`]: '@node "%~dp0fake.mjs" %*\r\n',
+  });
+  chmodSync(join(bin, name), 0o755);
+  const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  return { [pathKey]: `${bin}${delimiter}${process.env[pathKey]}` };
+}

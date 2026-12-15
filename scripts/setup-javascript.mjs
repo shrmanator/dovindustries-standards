@@ -2,11 +2,12 @@
  * What a JavaScript or TypeScript project's gate is missing, as file changes.
  *
  * The project owns these files, so setup only adds: a package.json script or a
- * .prettierignore line that is already there is never changed. The ESLint
- * config is code, not data, so setup reports what it lacks and leaves it alone.
+ * .prettierignore line that is already there is never changed. An ESLint
+ * config is code, not data: setup may offer a new one, but never edits one.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ESLINT_PLUGINS, RULE_SET } from "./setup-eslint.mjs";
 import { readIfExists, version, withNewline } from "./standards.mjs";
 
 const STANDARDS_PACKAGE = "@dovindustries/standards";
@@ -22,12 +23,14 @@ const ADD_DEV = {
   yarn: ["yarn", "add", "-D"],
   npm: ["npm", "install", "-D"],
 };
-const ESLINT_CONFIG = /^eslint\.config\.[cm]?[jt]s$/;
+const ESLINT_CONFIG_FILE = /^eslint\.config\.[cm]?[jt]s$/;
 
 /**
  * @typedef {{ path: string, text: string, summary: string }} FileChange
- * @typedef {{ changes: FileChange[], todo: string[], install?: string[] }} SetupPlan
+ * @typedef {{ changes: FileChange[], todo: string[], install?: string[], eslint?: string[] }} SetupPlan
  *   `install` is the command that installs the tools the gate needs, if any.
+ *   `eslint` is the command that adds dev dependencies, when the project has no
+ *   ESLint config and setup may offer one.
  * @typedef {{ name: string, command: string, tool: string, bin: string }} Script
  * @typedef {Record<string, string>} Names
  * @typedef {{ scripts?: Names, dependencies?: Names, devDependencies?: Names,
@@ -95,14 +98,22 @@ function prettierIgnore(projectDir, formatCheck) {
   };
 }
 
-/** @param {string} projectDir */
-function eslintProblem(projectDir) {
-  const config = readdirSync(projectDir).find((name) => ESLINT_CONFIG.test(name));
-  const howTo = 'see "Turn on lint" in docs/setup.md of the dovindustries-standards repo';
-  if (!config) return `Add an ESLint config that uses the shared rules: ${howTo}.`;
-  return readIfExists(join(projectDir, config)).includes(`${STANDARDS_PACKAGE}/eslint`)
-    ? null
-    : `${config} does not use the shared rules yet: ${howTo}.`;
+/**
+ * What the ESLint config lacks. With no config, `create` asks setup to offer
+ * one; an existing config is the project's code, so setup only says what to
+ * add to it.
+ *
+ * @param {string} projectDir
+ * @param {string[]} addDev
+ * @returns {{ create?: boolean, todo?: string }}
+ */
+function eslintPlan(projectDir, addDev) {
+  const config = readdirSync(projectDir).find((name) => ESLINT_CONFIG_FILE.test(name));
+  if (!config) return { create: true };
+  if (readIfExists(join(projectDir, config)).includes(`${STANDARDS_PACKAGE}/eslint`)) return {};
+  return {
+    todo: `${config} does not use the shared rules yet. Install their plugins with \`${[...addDev, ...ESLINT_PLUGINS].join(" ")}\`, then add \`import standards from "${RULE_SET}";\` and \`{ extends: [standards] }\` last in its config list.`,
+  };
 }
 
 /**
@@ -140,12 +151,12 @@ export function planJavascript(projectDir) {
       : null,
     prettierIgnore(projectDir, scripts["format:check"] ?? ""),
   ].filter((change) => change !== null);
-  const problem = eslintProblem(projectDir);
+  const addDev = ADD_DEV[packageManager(projectDir, manifest.packageManager)];
+  const eslint = eslintPlan(projectDir, addDev);
   return {
     changes,
-    todo: problem ? [problem] : [],
-    ...(tools.length && {
-      install: [...ADD_DEV[packageManager(projectDir, manifest.packageManager)], ...tools],
-    }),
+    todo: eslint.todo ? [eslint.todo] : [],
+    ...(tools.length && { install: [...addDev, ...tools] }),
+    ...(eslint.create && { eslint: addDev }),
   };
 }
