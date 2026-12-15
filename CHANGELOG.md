@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+- `@dovindustries/standards/eslint/recommended` is the whole ESLint rule set,
+  ready to use with one `extends` line, as ESLint's own docs describe for
+  shared configs. It registers its plugins itself.
+- typescript-eslint, eslint-plugin-import-x and
+  eslint-import-resolver-typescript are optional peer dependencies, so a
+  project and the rule set share one copy of each. ESLint refuses to load
+  two different copies of one plugin.
+- Tested on ESLint 9 and 10, with npm and pnpm, alone and alongside
+  Next.js's own ESLint config.
+
 ## 0.12.1
 
 - The fix hint for the complexity rule asks for a split by job, each part

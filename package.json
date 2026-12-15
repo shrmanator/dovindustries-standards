@@ -1,10 +1,11 @@
 {
   "name": "@dovindustries/standards",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Shared coding standards and automatic checks for dovindustries projects",
   "type": "module",
   "exports": {
-    "./eslint": "./eslint/index.mjs"
+    "./eslint": "./eslint/index.mjs",
+    "./eslint/recommended": "./eslint/recommended.mjs"
   },
   "files": [
     "eslint",
@@ -21,12 +22,27 @@
     "typecheck": "tsc -p . && tsc -p test"
   },
   "peerDependencies": {
-    "eslint": ">=9"
+    "eslint": ">=9",
+    "eslint-import-resolver-typescript": ">=4",
+    "eslint-plugin-import-x": ">=4",
+    "typescript-eslint": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "eslint-import-resolver-typescript": {
+      "optional": true
+    },
+    "eslint-plugin-import-x": {
+      "optional": true
+    },
+    "typescript-eslint": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^26.6.12",
     "eslint": "^9.39.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-import-x": "^4.20.1",
     "globals": "^17.15.0",

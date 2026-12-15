@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.12.1 setup
+   npx github:shrmanator/dovindustries-standards#v0.13.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -37,7 +37,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.12.1
+npx github:shrmanator/dovindustries-standards#v0.13.0
 ```
 
 This puts:
@@ -75,13 +75,33 @@ lints a file, and the gate command runs the gate.
 
 ### 2. Turn on lint
 
-**TypeScript.** `setup` installs the package. To install it by hand:
+**TypeScript.** `setup` installs the package. To install it by hand, with
+the three plugins its rules use:
 
 ```sh
-pnpm add -D @dovindustries/standards@0.12.1
+pnpm add -D @dovindustries/standards@0.13.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
-Then use it in `eslint.config.mjs`, alongside the project's existing config:
+Then add the rule set to `eslint.config.mjs`, after the project's own config:
+
+```js
+import { defineConfig } from "eslint/config";
+import standards from "@dovindustries/standards/eslint/recommended";
+
+export default defineConfig([
+  // The project's own config stays first.
+  { extends: [standards] },
+]);
+```
+
+It holds the size limits, no silenced check without a reason, no `any`, no
+unused code and no circular imports. The three plugins are peer dependencies:
+the project and the rule set share one copy of each, because ESLint refuses
+to load two different copies of one plugin.
+
+**Boundaries and finer control.** `@dovindustries/standards/eslint` has the
+same rules in parts, plus `boundaries()`, for a project that wires its own
+plugins:
 
 ```js
 import {
@@ -171,9 +191,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.12.1
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.13.0
     with:
-      version: v0.12.1
+      version: v0.13.0
 ```
 
 It runs, in order:
@@ -189,7 +209,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.12.1 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.13.0 gate`.
 
 Settings, all optional, under `with:`:
 
