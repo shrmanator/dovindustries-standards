@@ -41,11 +41,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tagged: ${{ steps.tag.outputs.tagged }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Tag the version in package.json
+        id: tag
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
@@ -53,12 +56,14 @@ jobs:
           else
             git tag "$tag"
             git push origin "$tag"
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
           fi
 
-  # Publishes each new version to npm, so anyone can install it. Trusted
-  # publishing: npm checks this run's identity with GitHub, so no token is
-  # stored anywhere. The first version uses the owner's token, once (see
-  # CONTRIBUTING.md); until it is there, this step only says so.
+  # Stages each new version on npm. It goes public once the owner approves it
+  # on npmjs.com with two-factor login, as npm recommends. No token is stored:
+  # with trusted publishing, npm checks this run's identity with GitHub. Only
+  # the first stage, before the package exists on npm, uses a stage-only token
+  # (see CONTRIBUTING.md); until it is there, this step only says so.
   publish:
     needs: tag
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -72,26 +77,24 @@ jobs:
         with:
           node-version: "22"
           registry-url: https://registry.npmjs.org
-      - name: Publish this version to npm
+      - name: Stage this version on npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAGGED: ${{ needs.tag.outputs.tagged }}
         run: |
           name="$(node -p "require('./package.json').name")"
-          version="$(node -p "require('./package.json').version")"
+          # Staging and trusted publishing need a newer npm than Node 22 ships with.
+          npm install --global npm@11
           if ! npm view "$name" version >/dev/null 2>&1; then
-            # The first version can't use trusted publishing yet, so it uses
-            # the owner's token, stored as the NPM_TOKEN secret, once.
             if [ -z "$NODE_AUTH_TOKEN" ]; then
-              echo "::notice::$name isn't on npm yet. Add an NPM_TOKEN secret to publish the first version; see CONTRIBUTING.md."
+              echo "::notice::$name isn't on npm yet. Add a stage-only NPM_TOKEN secret to stage the first version; see CONTRIBUTING.md."
               exit 0
             fi
-            npm publish
+            npm stage publish
             exit 0
           fi
-          if npm view "$name@$version" version >/dev/null 2>&1; then
-            echo "$name@$version is already on npm."
+          if [ "$TAGGED" != "true" ]; then
+            echo "No new version to stage."
             exit 0
           fi
-          # Trusted publishing needs a newer npm than Node 22 ships with.
-          npm install --global npm@11
-          npm publish
+          npm stage publish

@@ -18,20 +18,23 @@ tests.
 
 ## Publishing to npm
 
-Each new version is published to npm by CI, after it is tagged, through
-npm's trusted publishing: no token is stored anywhere. Setting that up takes
-the owner a few minutes, once:
+CI stages each new version on npm after tagging it, and the version goes
+public once the owner approves it on npmjs.com, with two-factor login. That
+is npm's staged publishing, with trusted publishing: no token is stored. The
+owner sets it up once:
 
-1. Create an npm account, and an organization named `dovindustries` with free
-   public packages.
-2. Create a granular access token that can publish to the `dovindustries`
-   organization, with a short expiry. In this repository's settings, under
-   secrets for Actions, save it as `NPM_TOKEN`. The next push to `master`
-   publishes the first version with it.
-3. On the package's settings page on npmjs.com, add a trusted publisher:
-   GitHub Actions, repository `shrmanator/dovindustries-standards`, workflow
-   `dovindustries.yml`. Then delete the `NPM_TOKEN` secret and the token: no
-   later version needs them.
+1. Create an npm account with two-factor login on, and an organization named
+   `dovindustries` with free public packages.
+2. Create a granular access token with "Read and write (stage only)" access
+   to the `dovindustries` scope, without bypassing two-factor login, and with
+   the shortest expiry. Save it in this repository's Actions secrets as
+   `NPM_TOKEN`. The next push to `master` stages the first version.
+3. Approve the staged version on npmjs.com, under Staged Packages.
+4. In the package's settings on npmjs.com, add a trusted publisher: GitHub
+   Actions, repository `shrmanator/dovindustries-standards`, workflow
+   `dovindustries.yml`, allowed to stage only. Then delete the `NPM_TOKEN`
+   secret and the token.
 
-From then on, every version CI tags is published on its own. Find the current
-steps in npm's own docs on trusted publishing.
+From then on, each new version is staged on its own, and the owner approves
+it on npmjs.com. Find the current steps in npm's own docs on trusted and
+staged publishing.
