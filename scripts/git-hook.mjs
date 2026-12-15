@@ -11,6 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { done } from "./style.mjs";
 
 const SCRIPT = ".dovindustries/hooks/gate-before-push.mjs";
 
@@ -56,5 +57,5 @@ export function installGitHook(projectDir) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, LAUNCHER);
   chmodSync(path, 0o755);
-  return "Added a git pre-push hook: the gate runs before every push from this clone.";
+  return done("Added a git pre-push hook: every check runs before each push from this clone.");
 }

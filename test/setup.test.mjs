@@ -78,7 +78,7 @@ describe("setup, JavaScript", () => {
 
     assert.match(
       stdout,
-      /Install the tools: pnpm add -D prettier vitest https:\/\/codeload\.github\.com\/shrmanator\/dovindustries-standards\/tar\.gz\/refs\/tags\/v/,
+      /Install the tools: pnpm add -D prettier vitest @dovindustries\/standards@\d+\.\d+\.\d+$/m,
     );
   });
 
@@ -199,8 +199,37 @@ describe("setup, CI and reruns", () => {
 
       assert.deepEqual(snapshot(project), before);
       assert.match(second.stdout, /Nothing to set up/);
-      const todo = (output) => output.slice(output.indexOf("Still to do:"));
+      const todo = (output) => output.slice(output.indexOf("Next:"));
       assert.equal(todo(second.stdout), todo(first.stdout));
     }
+  });
+});
+
+describe("setup, how it reads", () => {
+  // The escape sequence that starts every terminal colour code.
+  const hasColour = (text) => text.includes("\u001b[");
+  // The environment without any colour setting, so each test sets its own.
+  const plainEnv = () =>
+    Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !["FORCE_COLOR", "NO_COLOR"].includes(key)),
+    );
+  const run = (project, env) =>
+    runScript(CLI, ["setup", project], { replaceEnv: { ...plainEnv(), ...env } });
+
+  test("marks each thing it did, and numbers what's left", () => {
+    const { stdout } = run(newNextApp(), {});
+
+    assert.match(stdout, /^✓ package\.json: added scripts/m);
+    assert.match(stdout, /^Next:\n {2}1\. Install the tools/m);
+    assert.match(stdout, /^ {2}2\. eslint\.config\.mjs does not use the shared rules/m);
+  });
+
+  test("adds colour for a person at a terminal", () => {
+    assert.ok(hasColour(run(newNextApp(), { FORCE_COLOR: "1" }).stdout));
+  });
+
+  test("sends no colour codes to programs, or to anyone who sets NO_COLOR", () => {
+    assert.ok(!hasColour(run(newNextApp(), {}).stdout));
+    assert.ok(!hasColour(run(newNextApp(), { NO_COLOR: "1" }).stdout));
   });
 });

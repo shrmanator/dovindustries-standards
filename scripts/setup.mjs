@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
 import { isPythonProject, readIfExists, version } from "./standards.mjs";
+import { done, paint } from "./style.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
 
 const WORKFLOW = ".github/workflows/dovindustries.yml";
@@ -101,10 +102,12 @@ function plan(projectDir) {
 /** @param {SetupPlan} result */
 function report({ changes, todo }) {
   const lines = changes.length
-    ? ["Set up:", ...changes.map(({ path, summary }) => `  ${path}: ${summary}`)]
-    : ["Nothing to set up: the gate's files are in place."];
-  if (todo.length) lines.push("Still to do:", ...todo.map((item) => `  - ${item}`));
-  process.stdout.write(`${lines.join("\n")}\n`);
+    ? changes.map(({ path, summary }) => done(`${path}: ${summary}`))
+    : [done("Nothing to set up: the gate's files are in place.")];
+  if (todo.length) {
+    lines.push("", paint("bold", "Next:"), ...todo.map((item, i) => `  ${i + 1}. ${item}`));
+  }
+  process.stdout.write(`\n${lines.join("\n")}\n`);
 }
 
 /** @param {string[]} args */

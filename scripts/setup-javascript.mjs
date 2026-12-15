@@ -10,9 +10,8 @@ import { join } from "node:path";
 import { readIfExists, version, withNewline } from "./standards.mjs";
 
 const STANDARDS_PACKAGE = "@dovindustries/standards";
-// A tarball over HTTPS: npm and yarn record a GitHub shorthand as git+ssh in
-// the lockfile, which CI runners have no key for.
-const STANDARDS_SOURCE = `https://codeload.github.com/shrmanator/dovindustries-standards/tar.gz/refs/tags/v${version}`;
+// The same version as the command running now, from npm.
+const STANDARDS_SOURCE = `${STANDARDS_PACKAGE}@${version}`;
 const LOCKFILES = [
   ["pnpm-lock.yaml", "pnpm"],
   ["yarn.lock", "yarn"],

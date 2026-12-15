@@ -10,10 +10,10 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.9.2 setup
+   npx github:shrmanator/dovindustries-standards#v0.10.0 setup
    ```
 
-3. Do what it lists under "Still to do", then run the gate and commit.
+3. Do what it lists under "Next", then run the gate and commit.
 
 `setup` runs [step 1](#1-add-the-rules-and-checklists) below, then adds what the gate and CI are missing:
 
@@ -37,7 +37,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.9.2
+npx github:shrmanator/dovindustries-standards#v0.10.0
 ```
 
 This puts:
@@ -78,7 +78,7 @@ lints a file, and the gate command runs the gate.
 **TypeScript.** Install the package:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.9.2
+pnpm add -D github:shrmanator/dovindustries-standards#v0.10.0
 ```
 
 Then use it in `eslint.config.mjs`, alongside the project's existing config:
@@ -171,9 +171,9 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.9.2
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.10.0
     with:
-      version: v0.9.2
+      version: v0.10.0
 ```
 
 It runs, in order:
@@ -189,7 +189,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.9.2 gate`.
+  `npx github:shrmanator/dovindustries-standards#v0.10.0 gate`.
 
 Settings, all optional, under `with:`:
 

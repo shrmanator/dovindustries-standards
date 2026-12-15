@@ -1,6 +1,6 @@
 {
   "name": "@dovindustries/standards",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Shared coding standards and automatic checks for dovindustries projects",
   "type": "module",
   "exports": {
@@ -38,7 +38,7 @@
     "dovindustries-standards": "scripts/cli.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "repository": {
     "type": "git",

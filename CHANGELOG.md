@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0
+
+- `setup` reads like an installer: a ✓ for each thing it did and a numbered
+  "Next" list. Colour shows only for a person at a terminal, through Node's
+  own `util.styleText`, which leaves it out for programs, files, CI and
+  anyone who sets `NO_COLOR`. Agents read the same words, without codes.
+- `setup` installs the standards from npm, as `@dovindustries/standards`.
+- Needs Node 22.13 or later, where `util.styleText` is stable and checks the
+  terminal and `NO_COLOR` itself.
+
 ## 0.9.2
 
 - The standards are open source, under the MIT license, and ready to publish
