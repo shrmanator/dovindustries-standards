@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
 import { isPythonProject, readIfExists, version } from "./standards.mjs";
+import { bear } from "./bear.mjs";
 import { done, paint } from "./style.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
 
@@ -136,6 +137,7 @@ export function runSetup(args) {
   } catch (error) {
     fail(`setup changed nothing: ${error instanceof Error ? error.message : error}`);
   }
+  process.stdout.write(bear(process.stdout));
   runSync([projectDir]);
   for (const { path, text } of result.changes) {
     mkdirSync(dirname(join(projectDir, path)), { recursive: true });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- `setup` opens with the dovindustries bear, in purple, at half the size of
+  the original drawing. Only a person at a terminal sees it; programs, files
+  and CI get the words alone.
+
 ## 0.10.0
 
 - `setup` reads like an installer: a ✓ for each thing it did and a numbered
