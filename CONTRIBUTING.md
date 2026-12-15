@@ -24,11 +24,14 @@ the owner a few minutes, once:
 
 1. Create an npm account, and an organization named `dovindustries` with free
    public packages.
-2. Publish the first version by hand, from a clean checkout of a tagged
-   commit: `npm login`, then `npm publish`.
+2. Create a granular access token that can publish to the `dovindustries`
+   organization, with a short expiry. In this repository's settings, under
+   secrets for Actions, save it as `NPM_TOKEN`. The next push to `master`
+   publishes the first version with it.
 3. On the package's settings page on npmjs.com, add a trusted publisher:
    GitHub Actions, repository `shrmanator/dovindustries-standards`, workflow
-   `dovindustries.yml`.
+   `dovindustries.yml`. Then delete the `NPM_TOKEN` secret and the token: no
+   later version needs them.
 
 From then on, every version CI tags is published on its own. Find the current
 steps in npm's own docs on trusted publishing.

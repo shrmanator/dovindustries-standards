@@ -57,8 +57,8 @@ jobs:
 
   # Publishes each new version to npm, so anyone can install it. Trusted
   # publishing: npm checks this run's identity with GitHub, so no token is
-  # stored anywhere. The first version is published by hand, once (see
-  # CONTRIBUTING.md); until then this step only says so.
+  # stored anywhere. The first version uses the owner's token, once (see
+  # CONTRIBUTING.md); until it is there, this step only says so.
   publish:
     needs: tag
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -73,11 +73,19 @@ jobs:
           node-version: "22"
           registry-url: https://registry.npmjs.org
       - name: Publish this version to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
           if ! npm view "$name" version >/dev/null 2>&1; then
-            echo "::notice::$name isn't on npm yet. Publish the first version by hand; see CONTRIBUTING.md."
+            # The first version can't use trusted publishing yet, so it uses
+            # the owner's token, stored as the NPM_TOKEN secret, once.
+            if [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "::notice::$name isn't on npm yet. Add an NPM_TOKEN secret to publish the first version; see CONTRIBUTING.md."
+              exit 0
+            fi
+            npm publish
             exit 0
           fi
           if npm view "$name@$version" version >/dev/null 2>&1; then
