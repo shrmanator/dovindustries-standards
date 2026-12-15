@@ -20,7 +20,7 @@ if (runCheck) {
   process.stderr.write(stderr ? `dovindustries-standards ${command}: ${stderr}` : "");
   process.exitCode = status;
 } else if (command === "setup") {
-  runSetup(rest);
+  await runSetup(rest);
 } else {
   runSync(process.argv.slice(2));
 }

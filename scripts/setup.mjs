@@ -7,12 +7,15 @@
  * there; running it again changes nothing. It works out every change before
  * writing any, so a file it can't read leaves the project as it was.
  */
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
 import { isPythonProject, readIfExists, version } from "./standards.mjs";
 import { bear } from "./bear.mjs";
+import { howToStart } from "./run-gate.mjs";
+import { withSpinner } from "./spinner.mjs";
 import { done, paint } from "./style.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
 
@@ -97,37 +100,108 @@ function plan(projectDir) {
   return {
     changes: plans.flatMap((part) => part.changes),
     todo: plans.flatMap((part) => part.todo),
+    install: plans.find((part) => part.install)?.install,
   };
 }
 
-/** @param {SetupPlan} result */
-function report({ changes, todo }) {
-  const lines = changes.length
-    ? changes.map(({ path, summary }) => done(`${path}: ${summary}`))
-    : [done("Nothing to set up: the gate's files are in place.")];
+/**
+ * Runs the install, showing a spinner while it works; returns what to report:
+ * a line saying it is done, or a "Next" item with the command to run again.
+ *
+ * @param {string[]} command Such as ["pnpm", "add", "-D", "prettier"].
+ * @param {string} projectDir
+ * @returns {Promise<{ done?: string, todo?: string }>}
+ */
+async function install(command, projectDir) {
+  const tools = command.slice(command.indexOf("-D") + 1).join(", ");
+  const { file, args, shell } = howToStart(command);
+  const result = await withSpinner(
+    `Installing ${tools}`,
+    () =>
+      new Promise((resolveRun) => {
+        const child = spawn(file, args, {
+          cwd: projectDir,
+          shell,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let output = "";
+        child.stdout.on("data", (chunk) => (output += chunk));
+        child.stderr.on("data", (chunk) => (output += chunk));
+        child.on("error", (error) => resolveRun({ status: 1, output: error.message }));
+        child.on("close", (status) => resolveRun({ status, output }));
+      }),
+  );
+  if (result.status === 0) return { done: `Installed ${tools}` };
+  const reason = result.output.trim().split("\n").slice(-3).join(" ");
+  return { todo: `Install the tools: ${command.join(" ")} (it failed: ${reason})` };
+}
+
+/**
+ * @param {SetupPlan} result
+ * @param {{ done?: string, todo?: string }} installed
+ */
+function report({ changes, todo: planned }, installed) {
+  const todo = [...(installed.todo ? [installed.todo] : []), ...planned];
+  const lines = [
+    ...changes.map(({ path, summary }) => done(`${path}: ${summary}`)),
+    ...(installed.done ? [done(installed.done)] : []),
+  ];
+  if (!lines.length) lines.push(done("Nothing to set up: the gate's files are in place."));
   if (todo.length) {
     lines.push("", paint("bold", "Next:"), ...todo.map((item, i) => `  ${i + 1}. ${item}`));
   }
   process.stdout.write(`\n${lines.join("\n")}\n`);
 }
 
-/** @param {string[]} args */
-export function runSetup(args) {
+/**
+ * The project folder, and whether to leave installing to the person.
+ *
+ * @param {string[]} args
+ */
+function parseArgs(args) {
+  const folders = args.filter((arg) => arg !== "--no-install");
+  const unknown = folders.find((arg) => arg.startsWith("-"));
+  if (unknown) fail(`unknown option ${unknown}`);
+  if (folders.length > 1) fail(`expected one project folder, got ${folders.length}`);
+  return {
+    projectDir: resolve(folders[0] ?? process.cwd()),
+    skipInstall: args.includes("--no-install"),
+  };
+}
+
+/**
+ * Installs the tools the plan needs, or with --no-install, says how to.
+ *
+ * @param {string[] | undefined} command
+ * @param {{ projectDir: string, skipInstall: boolean }} options
+ * @returns {Promise<{ done?: string, todo?: string }>}
+ */
+async function installTools(command, { projectDir, skipInstall }) {
+  if (!command) return {};
+  if (skipInstall) return { todo: `Install the tools: ${command.join(" ")}` };
+  return install(command, projectDir);
+}
+
+/**
+ * @param {string[]} args
+ * @returns {Promise<void>}
+ */
+export async function runSetup(args) {
   if (args.includes("--help")) {
     process.stdout.write(`Usage: dovindustries-standards setup [project-dir]
 
   Syncs the standards, then adds what the project's gate and CI are missing:
   package.json scripts and .prettierignore lines, or pyproject.toml tables and
-  requirements-dev.txt lines, and the CI workflow. It never changes what is
+  requirements-dev.txt lines, and the CI workflow, and installs the tools the
+  gate needs with the project's package manager. It never changes what is
   already there, and lists what is left to do by hand. Running it again
   changes nothing.
+
+  --no-install   Leave installing the tools to you; setup says how.
 `);
     return;
   }
-  const unknown = args.find((arg) => arg.startsWith("-"));
-  if (unknown) fail(`unknown option ${unknown}`);
-  if (args.length > 1) fail(`expected one project folder, got ${args.length}`);
-  const projectDir = resolve(args[0] ?? process.cwd());
+  const { projectDir, skipInstall } = parseArgs(args);
   assertProject(projectDir);
 
   /** @type {SetupPlan} */
@@ -143,5 +217,5 @@ export function runSetup(args) {
     mkdirSync(dirname(join(projectDir, path)), { recursive: true });
     writeFileSync(join(projectDir, path), text);
   }
-  report(result);
+  report(result, await installTools(result.install, { projectDir, skipInstall }));
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { chmodSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { delimiter, join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { gateProblems } from "../scripts/gate.mjs";
 import { runScript, tempDir, write } from "./helpers.mjs";
@@ -8,7 +8,8 @@ import { runScript, tempDir, write } from "./helpers.mjs";
 const CLI = "scripts/cli.mjs";
 const WORKFLOW = ".github/workflows/dovindustries.yml";
 
-const setup = (project) => runScript(CLI, ["setup", project]);
+// Most tests check what setup writes, so they leave installing out.
+const setup = (project) => runScript(CLI, ["setup", project, "--no-install"]);
 const readText = (project, path) => readFileSync(join(project, path), "utf8");
 const scriptsOf = (project) => JSON.parse(readText(project, "package.json")).scripts;
 
@@ -214,7 +215,7 @@ describe("setup, how it reads", () => {
       Object.entries(process.env).filter(([key]) => !["FORCE_COLOR", "NO_COLOR"].includes(key)),
     );
   const run = (project, env) =>
-    runScript(CLI, ["setup", project], { replaceEnv: { ...plainEnv(), ...env } });
+    runScript(CLI, ["setup", project, "--no-install"], { replaceEnv: { ...plainEnv(), ...env } });
 
   test("marks each thing it did, and numbers what's left", () => {
     const { stdout } = run(newNextApp(), {});
@@ -231,5 +232,51 @@ describe("setup, how it reads", () => {
   test("sends no colour codes to programs, or to anyone who sets NO_COLOR", () => {
     assert.ok(!hasColour(run(newNextApp(), {}).stdout));
     assert.ok(!hasColour(run(newNextApp(), { NO_COLOR: "1" }).stdout));
+  });
+});
+
+describe("setup, installing the tools", () => {
+  /**
+   * A pnpm that records what it was asked to do, then exits with `exitCode`.
+   * Put first on PATH, so setup runs it in place of a real one.
+   */
+  function fakePnpm(exitCode) {
+    const bin = tempDir();
+    write(bin, {
+      "fake.mjs": `import { writeFileSync } from "node:fs";
+writeFileSync("pnpm-was-run-with.txt", process.argv.slice(2).join(" "));
+if (${exitCode}) console.error("ERR_PNPM_FETCH_404 no such package");
+process.exit(${exitCode});
+`,
+      pnpm: '#!/bin/sh\nexec node "$(dirname "$0")/fake.mjs" "$@"\n',
+      "pnpm.cmd": '@node "%~dp0fake.mjs" %*\r\n',
+    });
+    chmodSync(join(bin, "pnpm"), 0o755);
+    const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+    return { [pathKey]: `${bin}${delimiter}${process.env[pathKey]}` };
+  }
+
+  test("installs them with the project's package manager", () => {
+    const project = newNextApp();
+    const { status, stdout } = runScript(CLI, ["setup", project], { env: fakePnpm(0) });
+
+    assert.equal(status, 0);
+    assert.match(
+      readText(project, "pnpm-was-run-with.txt"),
+      /^add -D prettier vitest @dovindustries\/standards@\d+\.\d+\.\d+$/,
+    );
+    assert.match(stdout, /^✓ Installed prettier, vitest, @dovindustries\/standards@/m);
+    assert.doesNotMatch(stdout, /Install the tools/);
+  });
+
+  test("when installing fails, says how to do it by hand and why it failed", () => {
+    const project = newNextApp();
+    const { status, stdout } = runScript(CLI, ["setup", project], { env: fakePnpm(1) });
+
+    assert.equal(status, 0, "the files setup wrote are still worth keeping");
+    assert.match(
+      stdout,
+      /^ {2}1\. Install the tools: pnpm add -D prettier .*\(it failed: ERR_PNPM_FETCH_404 no such package\)$/m,
+    );
   });
 });

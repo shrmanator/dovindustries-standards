@@ -17,12 +17,17 @@ const LOCKFILES = [
   ["yarn.lock", "yarn"],
   ["package-lock.json", "npm"],
 ];
-const ADD_DEV = { pnpm: "pnpm add -D", yarn: "yarn add -D", npm: "npm install -D" };
+const ADD_DEV = {
+  pnpm: ["pnpm", "add", "-D"],
+  yarn: ["yarn", "add", "-D"],
+  npm: ["npm", "install", "-D"],
+};
 const ESLINT_CONFIG = /^eslint\.config\.[cm]?[jt]s$/;
 
 /**
  * @typedef {{ path: string, text: string, summary: string }} FileChange
- * @typedef {{ changes: FileChange[], todo: string[] }} SetupPlan
+ * @typedef {{ changes: FileChange[], todo: string[], install?: string[] }} SetupPlan
+ *   `install` is the command that installs the tools the gate needs, if any.
  * @typedef {{ name: string, command: string, tool: string, bin: string }} Script
  * @typedef {Record<string, string>} Names
  * @typedef {{ scripts?: Names, dependencies?: Names, devDependencies?: Names,
@@ -135,11 +140,12 @@ export function planJavascript(projectDir) {
       : null,
     prettierIgnore(projectDir, scripts["format:check"] ?? ""),
   ].filter((change) => change !== null);
-  const install = `${ADD_DEV[packageManager(projectDir, manifest.packageManager)]} ${tools.join(" ")}`;
+  const problem = eslintProblem(projectDir);
   return {
     changes,
-    todo: [tools.length ? `Install the tools: ${install}` : null, eslintProblem(projectDir)].filter(
-      (item) => item !== null,
-    ),
+    todo: problem ? [problem] : [],
+    ...(tools.length && {
+      install: [...ADD_DEV[packageManager(projectDir, manifest.packageManager)], ...tools],
+    }),
   };
 }

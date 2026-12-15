@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0
+
+- `setup` installs the tools the gate needs itself, with the project's
+  package manager, instead of listing the command under "Next". A spinner
+  shows while it works, for a person at a terminal; programs, CI and anyone
+  who sets `ACCESSIBLE` get one plain line. If installing fails, the command
+  goes under "Next" with the last lines of the error.
+- `setup --no-install` leaves installing to you, as before.
+
 ## 0.11.1
 
 - The bear has an iridescent sheen: its colour shifts along diagonal bands,
