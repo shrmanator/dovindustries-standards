@@ -24,7 +24,7 @@ if (failing.split(" ").includes(command)) {
 `;
 
 /** A repository whose app is in frontend/, on a branch one commit past main. */
-function project() {
+function project(version = "v0.6.0") {
   const dir = tempDir();
   write(dir, {
     [WORKFLOW]: `on:
@@ -32,9 +32,9 @@ function project() {
     branches: [main]
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.6.0
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@${version}
     with:
-      version: v0.6.0
+      version: ${version}
       # The Node version CI runs on.
       node-version: "22"
       working-directory: frontend
@@ -52,14 +52,14 @@ jobs:
 }
 
 /** Runs the hook as Claude Code would, for one Bash command. */
-function hook(dir, command, { fail = "" } = {}) {
+function hook(dir, command, { fail = "", env = {} } = {}) {
   const log = join(dir, "gate.log");
   const failFlag = join(dir, "fail");
   write(dir, { fail });
   const result = spawnSync("node", [HOOK], {
     input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
     encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, GATE_LOG: log, GATE_FAIL: failFlag },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, GATE_LOG: log, GATE_FAIL: failFlag, ...env },
   });
   const runs = existsSync(log)
     ? readFileSync(log, "utf8")
@@ -235,5 +235,72 @@ describe("gate before push: where the standards' command comes from", () => {
 
     assert.equal(result.status, 0);
     assert.match(JSON.parse(result.stdout).systemMessage, /the checks did not run/);
+  });
+});
+
+describe("never runs the standards from a remote tag", () => {
+  // An unreachable registry, so a run that reaches the network fails fast
+  // instead of fetching anything. The hook itself must never need it.
+  const NO_NETWORK = {
+    npm_config_registry: "http://127.0.0.1:9/",
+    npm_config_fetch_retries: "0",
+  };
+  // A commit SHA like the ones the workflow pins instead of a version tag.
+  const SHA = "ab1d7bafdc4ed9b76baf26dbde43f9c5e18fe0e7";
+
+  test("blocks the push, telling how to install, when no installed copy exists", () => {
+    const dir = project();
+    rmSync(join(dir, "frontend", CLI), { force: true });
+
+    const result = hook(dir, "git push", { env: NO_NETWORK });
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /lockfile-backed standards CLI is not installed/);
+    assert.match(result.stderr, /Run `npm install` in the project root, then push again/);
+    assert.deepEqual(result.runs, [], "nothing ran without the installed copy");
+  });
+
+  test("uses the package.json pin when the workflow names a commit SHA", () => {
+    const dir = project(SHA);
+    write(dir, {
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "0.6.0" },
+      }),
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
+    });
+
+    assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
+  });
+
+  test("still stops on an outdated install when the workflow names a commit SHA", () => {
+    const dir = project(SHA);
+    write(dir, {
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "0.6.0" },
+      }),
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.5.1"}',
+      "frontend/yarn.lock": "",
+    });
+
+    const result = hook(dir, "git push", { env: NO_NETWORK });
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /installed v0\.5\.1, but the project pins v0\.6\.0/);
+    assert.deepEqual(result.runs, [], "nothing ran on the outdated copy");
+  });
+
+  test("reads the pinned version from the workflow tag or the package", async () => {
+    const { pinnedVersion } = await import("../hooks/gate-before-push.mjs");
+
+    assert.equal(pinnedVersion("v0.6.0", "nowhere"), "0.6.0");
+    const dir = tempDir();
+    write(dir, {
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "0.6.0" },
+      }),
+    });
+    assert.equal(pinnedVersion(SHA, dir), "0.6.0");
+    assert.equal(pinnedVersion(undefined, dir), "0.6.0");
+    assert.equal(pinnedVersion("not-a-version", tempDir()), null);
   });
 });

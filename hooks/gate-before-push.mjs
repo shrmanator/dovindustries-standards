@@ -29,7 +29,6 @@ import { fixHints } from "./fix-hints.mjs";
 
 const WORKFLOW = ".github/workflows/dovindustries.yml";
 const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
-const STANDARDS = "github:shrmanator/dovindustries-standards";
 const OUTPUT_LINES = 80;
 
 /** @typedef {{ version?: string, folder: string, format: string, lint: string, branch: string }} GateSettings */
@@ -124,24 +123,17 @@ function ownCli(projectDir) {
 /**
  * How to run the standards' command: the project's installed copy where there
  * is one, or the standards' own in their repository, which need no shell on
- * any system; or else the pinned version.
+ * any system. Never fetched from a remote ref: a movable tag could swap the
+ * code this hook executes, so a missing install returns null instead.
  *
  * @param {string} workDir
  * @param {string} projectDir
- * @param {string | undefined} version
  * @returns {Runner | null}
  */
-function standardsRunner(workDir, projectDir, version) {
+function standardsRunner(workDir, projectDir) {
   const installed = [workDir, projectDir].map((dir) => join(dir, INSTALLED_CLI));
   const cli = installed.find(existsSync) ?? ownCli(projectDir);
-  if (cli) return { file: process.execPath, args: [cli], shell: false };
-  if (!version) return null;
-  const npx = ["npx", "--yes", `${STANDARDS}#${version}`];
-  // npx is a .cmd script on Windows, which only the shell can start; the gate
-  // itself refuses any argument that isn't a plain word.
-  return process.platform === "win32"
-    ? { file: npx.join(" "), args: [], shell: true }
-    : { file: npx[0], args: npx.slice(1), shell: false };
+  return cli ? { file: process.execPath, args: [cli], shell: false } : null;
 }
 
 /** Lockfile, then the command that installs what it pins. */
@@ -170,6 +162,27 @@ const installCommand = (appDir) =>
   INSTALLS.find(([file]) => existsSync(join(appDir, file)))?.[1] ?? "npm install";
 
 /**
+ * The pinned standards version: from the workflow when it names one, else
+ * from the exact dependency the lockfile installs, since the workflow now
+ * pins a commit SHA rather than a version tag.
+ *
+ * @param {string | undefined} version
+ * @param {string} projectDir
+ * @returns {string | null}
+ */
+export function pinnedVersion(version, projectDir) {
+  const fromWorkflow = version?.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
+  if (fromWorkflow) return fromWorkflow;
+  try {
+    const pinned = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8"))
+      .devDependencies?.["@dovindustries/standards"];
+    return typeof pinned === "string" ? (pinned.match(/^v?(\d+\.\d+\.\d+)$/)?.[1] ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Why the installed standards can't be trusted: they aren't the version the
  * project pins, so the checks would run outdated rules. null when they match,
  * or when either version is unknown.
@@ -179,7 +192,7 @@ const installCommand = (appDir) =>
  * @param {string} projectDir
  */
 function outdatedInstall(runner, version, projectDir) {
-  const pinned = version?.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
+  const pinned = pinnedVersion(version, projectDir);
   const cli = runner.shell ? "" : (runner.args[0] ?? "");
   if (!pinned || !cli.includes("node_modules")) return null;
   const packageDir = dirname(dirname(cli));
@@ -279,13 +292,20 @@ function failureReport(name, result) {
  */
 export function gateBeforePush(projectDir, notice) {
   const settings = gateSettings(projectDir);
-  const workDir = resolve(projectDir, settings?.folder ?? ".");
-  const runner = standardsRunner(workDir, projectDir, settings?.version);
-  if (!settings || !runner) {
+  if (!settings) {
     notice(
       `dovindustries: no ${WORKFLOW} with a version here, so the checks did not run before this push.`,
     );
     return 0;
+  }
+  const workDir = resolve(projectDir, settings.folder);
+  const runner = standardsRunner(workDir, projectDir);
+  if (!runner) {
+    process.stderr.write(
+      "Push blocked: the lockfile-backed standards CLI is not installed here, so the checks cannot run. " +
+        `Run \`${installCommand(projectDir)}\` in the project root, then push again.\n`,
+    );
+    return 2;
   }
   const outdated = outdatedInstall(runner, settings.version, projectDir);
   if (outdated) {
