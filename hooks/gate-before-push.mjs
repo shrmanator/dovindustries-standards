@@ -26,6 +26,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fixHints } from "./fix-hints.mjs";
+import { runCheck } from "./run-check.mjs";
 
 const WORKFLOW = ".github/workflows/dovindustries.yml";
 const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
@@ -101,9 +102,9 @@ function baseCommit(projectDir, branch) {
   return base.status === 0 ? base.stdout.trim() : "HEAD~1";
 }
 
-/** @typedef {{ file: string, args: string[], shell: boolean }} Runner */
-/** @typedef {{ name: string, args: string[], cwd: string }} Check */
-/** @typedef {import("node:child_process").SpawnSyncReturns<string>} Result */
+/** @typedef {{ file: string, args: string[] }} Runner */
+/** @typedef {import("./run-check.mjs").Check} Check */
+/** @typedef {import("./run-check.mjs").CheckResult} CheckResult */
 
 /**
  * The standards' own command, when this is the standards' own repository,
@@ -133,7 +134,7 @@ function ownCli(projectDir) {
 function standardsRunner(workDir, projectDir) {
   const installed = [workDir, projectDir].map((dir) => join(dir, INSTALLED_CLI));
   const cli = installed.find(existsSync) ?? ownCli(projectDir);
-  return cli ? { file: process.execPath, args: [cli], shell: false } : null;
+  return cli ? { file: process.execPath, args: [cli] } : null;
 }
 
 /** Lockfile, then the command that installs what it pins. */
@@ -193,7 +194,7 @@ export function pinnedVersion(version, projectDir) {
  */
 function outdatedInstall(runner, version, projectDir) {
   const pinned = pinnedVersion(version, projectDir);
-  const cli = runner.shell ? "" : (runner.args[0] ?? "");
+  const cli = runner.args[0] ?? "";
   if (!pinned || !cli.includes("node_modules")) return null;
   const packageDir = dirname(dirname(cli));
   const installed = installedVersion(packageDir);
@@ -257,27 +258,14 @@ function ciChecks(settings, { projectDir, workDir, base, sizeExempt }) {
 }
 
 /**
- * Runs one check with the standards' command.
- *
- * @param {Runner} runner
- * @param {Check} check
- * @returns {Result}
- */
-function runCheck(runner, { args, cwd }) {
-  const spawnOptions = { cwd, encoding: /** @type {const} */ ("utf8") };
-  if (!runner.shell) return spawnSync(runner.file, [...runner.args, ...args], spawnOptions);
-  const line = [runner.file, ...args.map((value) => `"${value}"`)].join(" ");
-  return spawnSync(line, { ...spawnOptions, shell: true });
-}
-
-/**
  * What a failed check reported: the end of its output, where it names what failed.
  *
  * @param {string} name
- * @param {Result} result
+ * @param {CheckResult} result
  */
 function failureReport(name, result) {
-  const output = `${result.stdout ?? ""}${result.stderr ?? ""}${result.error?.message ?? ""}`;
+  const error = result.error instanceof Error ? result.error.message : "";
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}${error}`;
   const tail = output.trimEnd().split("\n").slice(-OUTPUT_LINES).join("\n");
   const hints = fixHints(output);
   return `--- ${name} ---\n${tail}\n${hints ? `\n${hints}` : ""}`;
@@ -290,7 +278,7 @@ function failureReport(name, result) {
  * @param {string} projectDir
  * @param {Notice} notice
  */
-export function gateBeforePush(projectDir, notice) {
+export async function gateBeforePush(projectDir, notice) {
   const settings = gateSettings(projectDir);
   if (!settings) {
     notice(
@@ -316,10 +304,11 @@ export function gateBeforePush(projectDir, notice) {
   const reason = largeChangeReason(projectDir, base);
   if (reason) notice(`dovindustries: change size not checked. Large-change: ${reason}`);
   const checks = ciChecks(settings, { projectDir, workDir, base, sizeExempt: Boolean(reason) });
-  const failures = checks.flatMap((check) => {
-    const result = runCheck(runner, check);
-    return result.status === 0 ? [] : [failureReport(check.name, result)];
-  });
+  const failures = [];
+  for (const check of checks) {
+    const result = await runCheck(runner, check);
+    if (result.status !== 0) failures.push(failureReport(check.name, result));
+  }
   if (failures.length) {
     process.stderr.write(
       `Push blocked: a check failed.\nFix what it reports, then push again.\n\n${failures.join("\n")}`,
@@ -357,12 +346,12 @@ export function gitHookRunsGate(projectDir) {
  *
  * @param {string} projectDir
  */
-function claudeHook(projectDir) {
+async function claudeHook(projectDir) {
   const command = readCommand();
   if (!isPush(command)) return 0;
   const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
   if (gitHookRunsGate(projectDir) && !skipsGitHook) return 0;
-  const status = gateBeforePush(projectDir, claudeNotice);
+  const status = await gateBeforePush(projectDir, claudeNotice);
   // Claude Code blocks the whole Bash command, not only its push.
   if (status === 2 && /\bgit\b[^;&|]*\bcommit\b/.test(command)) {
     process.stderr.write(
@@ -373,7 +362,7 @@ function claudeHook(projectDir) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  process.exitCode = process.argv.includes("--git")
+  process.exitCode = await (process.argv.includes("--git")
     ? gateBeforePush(process.cwd(), gitNotice)
-    : claudeHook(resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd()));
+    : claudeHook(resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd())));
 }

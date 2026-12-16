@@ -23,6 +23,13 @@ if (failing.split(" ").includes(command)) {
 }
 `;
 
+// A stand-in that passes slowly: one line, a pause, then another line.
+const SLOW_CLI = `console.log("slow: first");
+const end = Date.now() + 1500;
+while (Date.now() < end);
+console.log("slow: second");
+`;
+
 /** A repository whose app is in frontend/, on a branch one commit past main. */
 function project(version = "v0.6.0") {
   const dir = tempDir();
@@ -133,7 +140,7 @@ describe("gate before push: running the checks CI runs", () => {
       const result = hook(project(), "git push", { fail: failing });
 
       assert.equal(result.status, 2, failing);
-      assert.match(result.stderr, /^Push blocked: a check failed\./);
+      assert.match(result.stderr, /Push blocked: a check failed\./);
       assert.ok(result.stderr.includes(`${failing}: 2 problems in app/page.tsx`), failing);
     }
   });
@@ -302,5 +309,19 @@ describe("never runs the standards from a remote tag", () => {
     assert.equal(pinnedVersion(SHA, dir), "0.6.0");
     assert.equal(pinnedVersion(undefined, dir), "0.6.0");
     assert.equal(pinnedVersion("not-a-version", tempDir()), null);
+  });
+});
+
+describe("streams each check's output live", () => {
+  test("shows each check's output while it runs, with elapsed time", () => {
+    const dir = project();
+    write(dir, { [`frontend/${CLI}`]: SLOW_CLI });
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /dovindustries: gate…\n/);
+    assert.match(result.stderr, /\[gate:gate \+\d+\.\ds\] slow: second/);
+    assert.match(result.stderr, /dovindustries: gate done in \d+\.\ds\./);
   });
 });
