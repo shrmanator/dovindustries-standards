@@ -3,7 +3,7 @@
  * working instead of looking stuck. Every line carries the check's name and
  * the elapsed time; the whole output is also kept for the failure report.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 /** @typedef {{ file: string, args: string[] }} Runner */
 /** @typedef {{ name: string, args: string[], cwd: string }} Check */
@@ -14,6 +14,59 @@ import { spawn } from "node:child_process";
  * @param {number} start
  */
 const tag = (name, start) => `[gate:${name} +${((Date.now() - start) / 1000).toFixed(1)}s]`;
+
+/** Pids of the checks currently running, so a killed hook can take them with it. */
+const active = new Set();
+
+/** Whether stop signals already forward to the running checks. */
+let armed = false;
+
+/**
+ * Kills `pid` with its whole child tree: the process group on POSIX, where
+ * checks run detached in their own group, and the tree-kill flag on Windows.
+ * A missing process is already gone, so it is not an error.
+ *
+ * @param {number} pid
+ */
+export function killTree(pid) {
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    // The group is already gone; fall back to the single process.
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Already gone; the hook is exiting anyway.
+    }
+  }
+}
+
+/**
+ * Kills every running check's whole tree; returns how many there were.
+ *
+ * @returns {number}
+ */
+export function killActiveChecks() {
+  const pids = [...active];
+  for (const pid of pids) killTree(pid);
+  return pids.length;
+}
+
+/** Forwards stop signals to the running checks, then exits as signaled. */
+function arm() {
+  if (armed) return;
+  armed = true;
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => {
+      killActiveChecks();
+      process.exit(signal === "SIGINT" ? 130 : 143);
+    });
+  }
+}
 
 /**
  * Forwards `stream` to `write` line by line, each line tagged; resolves with
@@ -49,13 +102,17 @@ function forward(stream, write) {
  * @returns {Promise<CheckResult>}
  */
 export function runCheck(runner, check) {
+  arm();
   process.stderr.write(`dovindustries: ${check.name}…\n`);
   const start = Date.now();
   return new Promise((resolve) => {
     const child = spawn(runner.file, [...runner.args, ...check.args], {
       cwd: check.cwd,
       stdio: ["ignore", "pipe", "pipe"],
+      // Its own process group on POSIX, so killTree takes the whole tree.
+      detached: process.platform !== "win32",
     });
+    if (child.pid !== undefined) active.add(child.pid);
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -66,6 +123,7 @@ export function runCheck(runner, check) {
     const done = (status, error) => {
       if (settled) return;
       settled = true;
+      if (child.pid !== undefined) active.delete(child.pid);
       const seconds = ((Date.now() - start) / 1000).toFixed(1);
       const outcome = status === 0 ? "done" : "failed";
       process.stderr.write(`dovindustries: ${check.name} ${outcome} in ${seconds}s.\n`);

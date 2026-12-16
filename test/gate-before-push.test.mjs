@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -323,5 +323,57 @@ describe("streams each check's output live", () => {
     assert.match(result.stderr, /dovindustries: gate…\n/);
     assert.match(result.stderr, /\[gate:gate \+\d+\.\ds\] slow: second/);
     assert.match(result.stderr, /dovindustries: gate done in \d+\.\ds\./);
+  });
+});
+
+describe("a killed hook takes its checks with it", () => {
+  /** A parent that starts a child and outlives it unless the whole tree dies. */
+  const TREE = `const { spawn } = require("node:child_process");
+const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 15000)"], { stdio: "ignore" });
+console.log(child.pid);
+setTimeout(() => {}, 15000);`;
+
+  /** True when `pid` is gone within the timeout. */
+  async function exited(pid, timeoutMs = 10000) {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      try {
+        process.kill(pid, 0);
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "ESRCH") return true;
+      }
+      await sleep(100);
+    }
+    return false;
+  }
+
+  test("killTree ends the process and its child tree", async () => {
+    const { killTree } = await import("../hooks/run-check.mjs");
+
+    const parent = spawn(process.execPath, ["-e", TREE], { stdio: ["ignore", "pipe", "ignore"] });
+    const grandchild = await new Promise((resolve) => {
+      parent.stdout.once("data", (chunk) => resolve(Number(String(chunk).trim())));
+    });
+
+    if (parent.pid === undefined) assert.fail("the parent has no pid");
+    killTree(parent.pid);
+    assert.ok(await exited(parent.pid), "the parent is gone");
+    assert.ok(await exited(grandchild), "the child is gone");
+  });
+
+  test("killActiveChecks stops a running check", async () => {
+    const { killActiveChecks, runCheck } = await import("../hooks/run-check.mjs");
+
+    const pending = runCheck(
+      { file: process.execPath, args: ["-e", "setTimeout(() => {}, 20000)"] },
+      { name: "slow", args: [], cwd: tempDir() },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    assert.equal(killActiveChecks(), 1);
+    const result = await pending;
+    assert.notEqual(result.status, 0);
+    assert.equal(killActiveChecks(), 0);
   });
 });
