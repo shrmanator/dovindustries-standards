@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0
+
+- The push hook streams each check's output live, tagged with the check name
+  and elapsed seconds, instead of printing nothing until the end, so a long
+  gate no longer looks like a hang. Failure reports keep their last-lines
+  tail and fix hints unchanged.
+- The push hook never fetches the standards from a remote tag: without the
+  lockfile-backed install it blocks with the install command, and the pin is
+  read from the workflow tag or the locked dependency.
+- A killed hook now kills its checks' whole process tree, so stopped shells
+  leave no gate running behind them.
+
 ## 0.14.0
 
 - With no ESLint config, `setup` asks whether to create one that extends the

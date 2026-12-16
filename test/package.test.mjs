@@ -27,6 +27,7 @@ test("the published package holds what projects run, and no tests", () => {
     "README.md",
     "scripts/cli.mjs",
     "hooks/gate-before-push.mjs",
+    "hooks/run-check.mjs",
     "eslint/index.mjs",
     "ruff/ruff.toml",
     "standards/rules.md",
