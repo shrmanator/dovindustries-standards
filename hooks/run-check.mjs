@@ -78,6 +78,15 @@ export function killTree(pid) {
       // Gone between the check and the kill; nothing left to force.
     }
   }
+  // Verify the group is gone before returning: after SIGKILL the kernel
+  // removes it on process exit, so no new process can appear in between.
+  const confirmed = Date.now() + 2000;
+  while (Date.now() < confirmed && groupAlive(pid)) {
+    // The second wait: SIGKILL should end the group inside it.
+  }
+  if (groupAlive(pid)) {
+    throw new Error(`process group ${pid} still runs after SIGKILL`);
+  }
 }
 
 /**
@@ -87,7 +96,14 @@ export function killTree(pid) {
  */
 export function killActiveChecks() {
   const pids = [...active];
-  for (const pid of pids) killTree(pid);
+  for (const pid of pids) {
+    try {
+      killTree(pid);
+    } catch {
+      // A group that survived SIGKILL cannot be forced from here; the
+      // dying hook must still exit rather than hang on it.
+    }
+  }
   return pids.length;
 }
 

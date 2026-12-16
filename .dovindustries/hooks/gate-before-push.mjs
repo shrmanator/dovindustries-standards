@@ -185,8 +185,10 @@ export function pinnedVersion(version, projectDir) {
 
 /**
  * Why the installed standards can't be trusted: they aren't the version the
- * project pins, so the checks would run outdated rules. null when they match,
- * or when either version is unknown.
+ * project pins, so the checks would run outdated rules. Refusing to read a
+ * pin the project does name as a match also refuses an install nobody can
+ * name, so it blocks instead. null only when they match, or in the standards'
+ * own repository, where the command is the checkout itself.
  *
  * @param {Runner} runner
  * @param {string | undefined} version The version the CI workflow pins, such as "v0.9.0".
@@ -195,11 +197,28 @@ export function pinnedVersion(version, projectDir) {
 function outdatedInstall(runner, version, projectDir) {
   const pinned = pinnedVersion(version, projectDir);
   const cli = runner.args[0] ?? "";
-  if (!pinned || !cli.includes("node_modules")) return null;
+  // The standards' own repository runs its own CLI; that is the same source
+  // the workflow pins, so there is nothing to compare.
+  if (!cli.includes("node_modules")) return null;
   const packageDir = dirname(dirname(cli));
-  const installed = installedVersion(packageDir);
-  if (!installed || installed === pinned) return null;
   const appDir = resolve(packageDir, "../../..");
+  if (!pinned) {
+    return (
+      `This clone's @dovindustries/standards can't be verified: the workflow names no version, and the package` +
+      ` doesn't pin one, so the installed copy can't be proven to be the pinned release. Name the pin in` +
+      ` ${WORKFLOW} or package.json, then run \`${installCommand(appDir)}\` in` +
+      ` ${relative(projectDir, appDir) || "the project root"} and push again.\n`
+    );
+  }
+  const installed = installedVersion(packageDir);
+  if (!installed) {
+    return (
+      `This clone's installed @dovindustries/standards has no readable version, so it can't be proven to match the` +
+      ` pinned v${pinned}. Run \`${installCommand(appDir)}\` in` +
+      ` ${relative(projectDir, appDir) || "the project root"} to reinstall the pinned copy, then push again.\n`
+    );
+  }
+  if (installed === pinned) return null;
   return (
     `This clone has @dovindustries/standards installed v${installed}, but the project pins` +
     ` v${pinned}, so the checks would run outdated rules. Run \`${installCommand(appDir)}\` in` +
