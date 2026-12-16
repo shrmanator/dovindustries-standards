@@ -200,7 +200,8 @@ on:
 
 jobs:
   gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v0.15.0
+    # Pin the full commit of the release you reviewed, never a moving tag.
+    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@<full-commit-of-0.15.0>
     with:
       version: v0.15.0
 ```

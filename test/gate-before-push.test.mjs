@@ -25,7 +25,7 @@ if (failing.split(" ").includes(command)) {
 
 // A stand-in that passes slowly: one line, a pause, then another line.
 const SLOW_CLI = `console.log("slow: first");
-const end = Date.now() + 1500;
+const end = Date.now() + 3000;
 while (Date.now() < end);
 console.log("slow: second");
 `;
@@ -387,10 +387,10 @@ describe("streams each check's output live", () => {
     assert.ok(arrived.has("first"), "the first line was streamed");
     assert.ok(arrived.has("second"), "the second line was streamed");
     assert.ok(
-      arrived.get("second") - arrived.get("first") > 1000,
+      arrived.get("second") - arrived.get("first") > 2000,
       "the gap between the lines matches the check's pause",
     );
-    assert.ok(arrived.get("first") < 1000, "the first line arrived before the check finished");
+    assert.ok(arrived.get("first") < 2000, "the first line arrived before the check finished");
   });
 });
 

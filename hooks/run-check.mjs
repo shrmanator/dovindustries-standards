@@ -41,8 +41,10 @@ export function groupAlive(pid) {
  * Kills `pid` with its whole child tree: the process group on POSIX, where
  * checks run detached in their own group, and the tree-kill flag on Windows.
  * POSIX first signals the group so the tree can finish; anything still
- * alive after a short wait gets SIGKILL, and the group is confirmed gone
- * before returning. A missing process is already gone, so it is not an error.
+ * alive after a short wait gets SIGKILL. The group is then checked once
+ * more, but this cannot prove every child stopped (a new process can run
+ * after the check), so callers must not read survival as a guarantee.
+ * A missing process is already gone, so it is not an error.
  *
  * @param {number} pid
  */
