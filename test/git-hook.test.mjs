@@ -28,6 +28,7 @@ function project() {
       "on:\n  push:\n    branches: [main]\nwith:\n  version: v0.7.0\n",
     "package.json": "{}\n",
     [CLI]: FAKE_CLI,
+    "node_modules/@dovindustries/standards/package.json": JSON.stringify({ version: "0.7.0" }),
   });
   assert.equal(runScript("scripts/cli.mjs", [dir]).status, 0);
   git(dir, "add", "-A");

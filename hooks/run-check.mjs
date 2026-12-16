@@ -22,9 +22,27 @@ const active = new Set();
 let armed = false;
 
 /**
+ * Whether the process group at `pid` still has a live member. A missing one
+ * throws, which is how "gone" is told from "alive" here.
+ *
+ * @param {number} pid
+ * @returns {boolean}
+ */
+export function groupAlive(pid) {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Kills `pid` with its whole child tree: the process group on POSIX, where
  * checks run detached in their own group, and the tree-kill flag on Windows.
- * A missing process is already gone, so it is not an error.
+ * POSIX first signals the group so the tree can finish; anything still
+ * alive after a short wait gets SIGKILL, and the group is confirmed gone
+ * before returning. A missing process is already gone, so it is not an error.
  *
  * @param {number} pid
  */
@@ -33,14 +51,29 @@ export function killTree(pid) {
     spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
     return;
   }
+  let signaled = false;
   try {
     process.kill(-pid, "SIGTERM");
+    signaled = true;
   } catch {
     // The group is already gone; fall back to the single process.
     try {
       process.kill(pid, "SIGTERM");
+      signaled = true;
     } catch {
       // Already gone; the hook is exiting anyway.
+    }
+  }
+  if (!signaled) return;
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline && groupAlive(pid)) {
+    // Busy-wait is acceptable between the two signals: the hook is leaving.
+  }
+  if (groupAlive(pid)) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      // Gone between the check and the kill; nothing left to force.
     }
   }
 }

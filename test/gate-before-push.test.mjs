@@ -49,6 +49,11 @@ jobs:
       lint: lint:changed $BASE
 `,
     [`frontend/${CLI}`]: FAKE_CLI,
+    // A real install: the lockfile installs the package, so its version is
+    // readable and matches the workflow tag unless a test says otherwise.
+    "frontend/node_modules/@dovindustries/standards/package.json": JSON.stringify({
+      version: "0.6.0",
+    }),
   });
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
@@ -245,6 +250,34 @@ describe("gate before push: where the standards' command comes from", () => {
   });
 });
 
+describe("gate before push: refuses an install it cannot verify", () => {
+  test("blocks when no version is pinned anywhere", () => {
+    const dir = project("ab1d7bafdc4ed9b76baf26dbde43f9c5e18fe0e7");
+    write(dir, {
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
+    });
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /can't be verified: the workflow names no version/);
+    assert.deepEqual(result.runs, [], "nothing ran on an unverifiable install");
+  });
+
+  test("blocks when the installed package has no readable version", () => {
+    const dir = project();
+    write(dir, {
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"name":"other"}',
+    });
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /has no readable version, so it can't be proven to match/);
+    assert.deepEqual(result.runs, [], "nothing ran on an unverifiable install");
+  });
+});
+
 describe("never runs the standards from a remote tag", () => {
   // An unreachable registry, so a run that reaches the network fails fast
   // instead of fetching anything. The hook itself must never need it.
@@ -313,16 +346,51 @@ describe("never runs the standards from a remote tag", () => {
 });
 
 describe("streams each check's output live", () => {
-  test("shows each check's output while it runs, with elapsed time", () => {
+  test("shows each check's output while it runs, with elapsed time", async () => {
     const dir = project();
     write(dir, { [`frontend/${CLI}`]: SLOW_CLI });
+    // Prove the output is live, not print-at-the-end: capture write
+    // timestamps while the hook runs. The slow check prints its first
+    // line immediately and its second after a pause; streaming means the
+    // first line is seen well before the check finishes.
+    const arrived = new Map();
+    await new Promise((/** @type {(value: void) => void} */ resolve, reject) => {
+      const start = Date.now();
+      const child = spawn("node", [HOOK], {
+        stdio: ["pipe", "pipe", "pipe"],
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: dir,
+          GATE_LOG: join(dir, "gate.log"),
+          GATE_FAIL: join(dir, "fail"),
+        },
+      });
+      child.stdin.end(JSON.stringify({ tool_input: { command: "git push" } }));
+      let text = "";
+      child.stderr.on("data", (chunk) => {
+        text += chunk;
+        for (const line of text.split("\n")) {
+          const at = Date.now() - start;
+          if (line.includes("slow: first") && !arrived.has("first")) arrived.set("first", at);
+          if (line.includes("slow: second") && !arrived.has("second")) arrived.set("second", at);
+        }
+      });
+      child.on("error", reject);
+      child.on("close", (status) => {
+        if (status !== 0) assert.fail(`hook exited ${status}: ${text}`);
+        assert.match(text, /dovindustries: gate…\n/);
+        assert.match(text, /dovindustries: gate done in \d+\.\ds\./);
+        resolve();
+      });
+    });
 
-    const result = hook(dir, "git push");
-
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /dovindustries: gate…\n/);
-    assert.match(result.stderr, /\[gate:gate \+\d+\.\ds\] slow: second/);
-    assert.match(result.stderr, /dovindustries: gate done in \d+\.\ds\./);
+    assert.ok(arrived.has("first"), "the first line was streamed");
+    assert.ok(arrived.has("second"), "the second line was streamed");
+    assert.ok(
+      arrived.get("second") - arrived.get("first") > 1000,
+      "the gap between the lines matches the check's pause",
+    );
+    assert.ok(arrived.get("first") < 1000, "the first line arrived before the check finished");
   });
 });
 

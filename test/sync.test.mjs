@@ -203,10 +203,7 @@ describe("sync --check", () => {
     assert.match(result.stderr, /missing: the "@AGENTS\.md" line in CLAUDE\.md/);
     assert.match(result.stderr, /out of date: \.dovindustries\/checklists\//);
     assert.match(result.stderr, /out of date: the hooks in \.claude\/settings\.json/);
-    assert.match(
-      result.stderr,
-      /run: npx github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+/,
-    );
+    assert.match(result.stderr, /run: npx @dovindustries\/standards@\d+\.\d+\.\d+/);
   });
 
   test("passes right after a sync", () => {

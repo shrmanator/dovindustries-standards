@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.15.0 setup
+   npx @dovindustries/standards@0.15.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -46,7 +46,7 @@ changes nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.15.0
+npx @dovindustries/standards@0.15.0
 ```
 
 This puts:
@@ -218,7 +218,7 @@ It runs, in order:
 - `gate`, in `working-directory`: the project's format check, type check,
   lint and tests. It refuses to run while one is missing, and every check
   runs even after one fails. Run it locally too:
-  `npx github:shrmanator/dovindustries-standards#v0.15.0 gate`.
+  `npx @dovindustries/standards@0.15.0 gate`.
 
 Settings, all optional, under `with:`:
 

@@ -22,7 +22,7 @@ import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHooks, readSettings, withCurrentHooks } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
 
-const SYNC_COMMAND = `npx github:shrmanator/dovindustries-standards#v${version}`;
+const SYNC_COMMAND = `npx @dovindustries/standards@${version}`;
 const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards setup [project-dir]
