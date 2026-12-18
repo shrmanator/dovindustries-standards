@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { relative, sep } from "node:path";
 import { describe, test } from "node:test";
 import { ESLint } from "eslint";
 import { importX } from "eslint-plugin-import-x";
@@ -37,7 +38,7 @@ async function rulesFired(config) {
   const results = await eslint.lintFiles(["src"]);
   return Object.fromEntries(
     results.map(({ filePath, messages }) => [
-      filePath.slice(filePath.indexOf("src/")),
+      relative(cwd, filePath).split(sep).join("/"),
       [...new Set(messages.map(({ ruleId }) => ruleId ?? "unused-directive"))].sort(),
     ]),
   );

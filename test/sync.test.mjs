@@ -300,7 +300,9 @@ describe("sync refuses unsafe runs", () => {
     assert.match(runScript(SYNC, [tempDir()]).stderr, /is not a project root/);
 
     const home = tempProject();
-    assert.match(runScript(SYNC, [home], { env: { HOME: home } }).stderr, /home folder/);
+    // Node reads the home folder from HOME, or USERPROFILE on Windows.
+    const env = { HOME: home, USERPROFILE: home };
+    assert.match(runScript(SYNC, [home], { env }).stderr, /home folder/);
   });
 
   test("refuses a missing folder, two folders, or a .claude file", () => {
