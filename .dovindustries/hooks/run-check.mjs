@@ -53,24 +53,8 @@ export function killTree(pid) {
     spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
     return;
   }
-  let signaled = false;
-  try {
-    process.kill(-pid, "SIGTERM");
-    signaled = true;
-  } catch {
-    // The group is already gone; fall back to the single process.
-    try {
-      process.kill(pid, "SIGTERM");
-      signaled = true;
-    } catch {
-      // Already gone; the hook is exiting anyway.
-    }
-  }
-  if (!signaled) return;
-  const deadline = Date.now() + 2000;
-  while (Date.now() < deadline && groupAlive(pid)) {
-    // Busy-wait is acceptable between the two signals: the hook is leaving.
-  }
+  if (!askToStop(pid)) return;
+  waitWhileAlive(pid);
   if (groupAlive(pid)) {
     try {
       process.kill(-pid, "SIGKILL");
@@ -80,12 +64,41 @@ export function killTree(pid) {
   }
   // Verify the group is gone before returning: after SIGKILL the kernel
   // removes it on process exit, so no new process can appear in between.
-  const confirmed = Date.now() + 2000;
-  while (Date.now() < confirmed && groupAlive(pid)) {
-    // The second wait: SIGKILL should end the group inside it.
-  }
+  waitWhileAlive(pid);
   if (groupAlive(pid)) {
     throw new Error(`process group ${pid} still runs after SIGKILL`);
+  }
+}
+
+/**
+ * Sends SIGTERM to the group at `pid`, or to the single process when the
+ * group is gone; false when neither is there.
+ *
+ * @param {number} pid
+ * @returns {boolean}
+ */
+function askToStop(pid) {
+  for (const target of [-pid, pid]) {
+    try {
+      process.kill(target, "SIGTERM");
+      return true;
+    } catch {
+      // Gone; try the next target, or report that nothing was there.
+    }
+  }
+  return false;
+}
+
+/**
+ * Waits up to two seconds for the group at `pid` to end. A busy wait is
+ * acceptable here: the hook is leaving.
+ *
+ * @param {number} pid
+ */
+function waitWhileAlive(pid) {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline && groupAlive(pid)) {
+    // Keep checking until the group ends or the time is up.
   }
 }
 
