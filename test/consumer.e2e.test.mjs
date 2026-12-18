@@ -68,7 +68,7 @@ function setupConsumerRepo() {
         type: "module",
         scripts: { test: 'node --test "test/*.test.mjs"' },
         devDependencies: {
-          "@dovindustries/standards": PACKAGE.version,
+          "@dovindustries/standards": `github:shrmanator/dovindustries-standards#v${PACKAGE.version}`,
           eslint: "^9.0.0",
           prettier: "^3.0.0",
           typescript: "^6.0.0",

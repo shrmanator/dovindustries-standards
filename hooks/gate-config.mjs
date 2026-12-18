@@ -114,7 +114,8 @@ function pinFromManifest(dir) {
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const spec =
       manifest.devDependencies?.[STANDARDS_PKG] ?? manifest.dependencies?.[STANDARDS_PKG];
-    return typeof spec === "string" ? (spec.match(/^v?(\d+\.\d+\.\d+)$/)?.[1] ?? null) : null;
+    // An exact version, or a GitHub install pinned to a version tag.
+    return typeof spec === "string" ? (spec.match(/(?:^|#)v?(\d+\.\d+\.\d+)$/)?.[1] ?? null) : null;
   } catch {
     return null;
   }
@@ -135,7 +136,8 @@ function pinFromLockfile(dir) {
 
 /**
  * The pinned standards version: from `dovindustries.json` when it names one,
- * else from an exact dependency in `package.json`, or `package-lock.json`.
+ * else from an exact dependency or version tag in `package.json`, or
+ * `package-lock.json`.
  *
  * @param {string | undefined} version
  * @param {string} projectDir

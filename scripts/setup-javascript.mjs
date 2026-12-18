@@ -11,8 +11,9 @@ import { ESLINT_PLUGINS, RULE_SET } from "./setup-eslint.mjs";
 import { readIfExists, version, withNewline } from "./standards.mjs";
 
 const STANDARDS_PACKAGE = "@dovindustries/standards";
-// The same version as the command running now, from npm.
-const STANDARDS_SOURCE = `${STANDARDS_PACKAGE}@${version}`;
+// The same version as the command running now, from its tag on GitHub: the
+// standards are proprietary and not on npm.
+const STANDARDS_SOURCE = `github:shrmanator/dovindustries-standards#v${version}`;
 const LOCKFILES = [
   ["pnpm-lock.yaml", "pnpm"],
   ["yarn.lock", "yarn"],

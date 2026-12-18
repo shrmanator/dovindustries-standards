@@ -7,6 +7,10 @@
   and elapsed seconds, instead of printing nothing until the end, so a long
   gate no longer looks like a hang. Failure reports keep their last-lines
   tail and fix hints unchanged.
+- The standards are proprietary and no longer go to npm. Projects install a
+  release from its tag on GitHub:
+  `npx github:shrmanator/dovindustries-standards#v0.15.0 setup`, which pins
+  that tag in `package.json`.
 - GitHub Actions is gone: projects get no workflow, and this repository has
   none. The push hook is the gate, and reads its settings from the project
   itself, with an optional `dovindustries.json` for a subfolder or other

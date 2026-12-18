@@ -78,7 +78,7 @@ describe("setup, JavaScript", () => {
 
     assert.match(
       stdout,
-      /Install the tools: pnpm add -D prettier vitest @dovindustries\/standards@\d+\.\d+\.\d+$/m,
+      /Install the tools: pnpm add -D prettier vitest github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+$/m,
     );
   });
 
@@ -258,9 +258,12 @@ process.exit(${exitCode});
     assert.equal(status, 0);
     assert.match(
       readText(project, "pnpm-was-run-with.txt"),
-      /^add -D prettier vitest @dovindustries\/standards@\d+\.\d+\.\d+$/,
+      /^add -D prettier vitest github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+$/,
     );
-    assert.match(stdout, /^✓ Installed prettier, vitest, @dovindustries\/standards@/m);
+    assert.match(
+      stdout,
+      /^✓ Installed prettier, vitest, github:shrmanator\/dovindustries-standards#v/m,
+    );
     assert.doesNotMatch(stdout, /Install the tools/);
   });
 

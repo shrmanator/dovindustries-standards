@@ -52,7 +52,7 @@ describe("setup guide and skill examples", () => {
 
 describe("versions", () => {
   test("every version the docs tell projects to pin is the current one", () => {
-    const pins = PINNING_DOCS.matchAll(/@dovindustries\/standards@([\d.]+)/g);
+    const pins = PINNING_DOCS.matchAll(/dovindustries-standards#v([\d.]+)/g);
     const pinned = [...pins].map((m) => m[1]);
 
     assert.ok(pinned.length > 0);

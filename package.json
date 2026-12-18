@@ -60,8 +60,6 @@
     "type": "git",
     "url": "git+https://github.com/shrmanator/dovindustries-standards.git"
   },
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true
 }

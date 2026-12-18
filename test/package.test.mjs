@@ -7,11 +7,11 @@ import { REPO_ROOT } from "./helpers.mjs";
 
 const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
 
-test("the package can be published publicly, under the MIT license", () => {
-  assert.equal(manifest.private, undefined, "a private package can't be published");
-  assert.equal(manifest.license, "MIT");
-  assert.equal(manifest.publishConfig?.access, "public");
-  assert.match(readFileSync(join(REPO_ROOT, "LICENSE"), "utf8"), /^MIT License/);
+test("the package is proprietary, and npm refuses to publish it", () => {
+  assert.equal(manifest.private, true, "npm publishes only a package that isn't private");
+  assert.equal(manifest.license, "SEE LICENSE IN LICENSE");
+  assert.equal(manifest.publishConfig, undefined);
+  assert.match(readFileSync(join(REPO_ROOT, "LICENSE"), "utf8"), /^Proprietary\./);
 });
 
 test("the published package holds what projects run, and no tests", () => {
