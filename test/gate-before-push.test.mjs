@@ -3,11 +3,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { gateSettings, isPush } from "../hooks/gate-before-push.mjs";
+import { isPush } from "../hooks/gate-before-push.mjs";
+import { gateSettings } from "../hooks/gate-config.mjs";
 import { git, REPO_ROOT, tempDir, write } from "./helpers.mjs";
 
 const HOOK = join(REPO_ROOT, "hooks/gate-before-push.mjs");
-const WORKFLOW = ".github/workflows/dovindustries.yml";
+const CONFIG = "dovindustries.json";
 const CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
 
 // Stands in for the installed standards: logs how it was run, and fails the
@@ -34,23 +35,16 @@ console.log("slow: second");
 function project(version = "v0.6.0") {
   const dir = tempDir();
   write(dir, {
-    [WORKFLOW]: `on:
-  push:
-    branches: [main]
-jobs:
-  gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@${version}
-    with:
-      version: ${version}
-      # The Node version CI runs on.
-      node-version: "22"
-      working-directory: frontend
-      format: format:changed $BASE
-      lint: lint:changed $BASE
-`,
+    [CONFIG]: JSON.stringify({
+      ...(version ? { version } : {}),
+      workingDirectory: "frontend",
+      format: "format:changed $BASE",
+      lint: "lint:changed $BASE",
+      branch: "main",
+    }),
     [`frontend/${CLI}`]: FAKE_CLI,
     // A real install: the lockfile installs the package, so its version is
-    // readable and matches the workflow tag unless a test says otherwise.
+    // readable and matches the project pin unless a test says otherwise.
     "frontend/node_modules/@dovindustries/standards/package.json": JSON.stringify({
       version: "0.6.0",
     }),
@@ -104,8 +98,8 @@ describe("gate before push: which commands are pushes", () => {
   });
 });
 
-describe("gate before push: running the checks CI runs", () => {
-  test("reads the version, folder and scripts from the CI workflow", () => {
+describe("gate before push: reading its settings", () => {
+  test("reads the version, folder and scripts from dovindustries.json", () => {
     assert.deepEqual(gateSettings(project()), {
       version: "v0.6.0",
       folder: "frontend",
@@ -115,7 +109,35 @@ describe("gate before push: running the checks CI runs", () => {
     });
   });
 
-  test("runs every check CI runs, each in CI's folder, against the branch's base", () => {
+  test("works with package.json defaults and no dovindustries.json", () => {
+    const dir = tempDir();
+    write(dir, {
+      "package.json": JSON.stringify({ devDependencies: { "@dovindustries/standards": "0.6.0" } }),
+      [CLI]: FAKE_CLI,
+      "node_modules/@dovindustries/standards/package.json": JSON.stringify({ version: "0.6.0" }),
+    });
+    git(dir, "init", "-q", "-b", "main");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "base");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "change");
+
+    const result = hook(dir, "git push");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.runs.length, 4);
+  });
+
+  test("blocks when dovindustries.json is invalid", () => {
+    const dir = tempDir();
+    write(dir, { [CONFIG]: "{ not json" });
+
+    const result = hook(dir, "git push");
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /cannot read dovindustries\.json/);
+  });
+});
+
+describe("gate before push: running the push checks", () => {
+  test("runs every check in its folder against the branch's base", () => {
     const dir = project();
     const sha = spawnSync("git", ["rev-parse", "HEAD~1"], {
       cwd: dir,
@@ -252,7 +274,7 @@ describe("gate before push: where the standards' command comes from", () => {
 
 describe("gate before push: refuses an install it cannot verify", () => {
   test("blocks when no version is pinned anywhere", () => {
-    const dir = project("ab1d7bafdc4ed9b76baf26dbde43f9c5e18fe0e7");
+    const dir = project("");
     write(dir, {
       "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
     });
@@ -260,7 +282,7 @@ describe("gate before push: refuses an install it cannot verify", () => {
     const result = hook(dir, "git push");
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /can't be verified: the workflow names no version/);
+    assert.match(result.stderr, /can't be verified: neither dovindustries\.json, package\.json/);
     assert.deepEqual(result.runs, [], "nothing ran on an unverifiable install");
   });
 
@@ -285,8 +307,6 @@ describe("never runs the standards from a remote tag", () => {
     npm_config_registry: "http://127.0.0.1:9/",
     npm_config_fetch_retries: "0",
   };
-  // A commit SHA like the ones the workflow pins instead of a version tag.
-  const SHA = "ab1d7bafdc4ed9b76baf26dbde43f9c5e18fe0e7";
 
   test("blocks the push, telling how to install, when no installed copy exists", () => {
     const dir = project();
@@ -300,8 +320,8 @@ describe("never runs the standards from a remote tag", () => {
     assert.deepEqual(result.runs, [], "nothing ran without the installed copy");
   });
 
-  test("uses the package.json pin when the workflow names a commit SHA", () => {
-    const dir = project(SHA);
+  test("uses the package.json pin when dovindustries.json omits version", () => {
+    const dir = project("");
     write(dir, {
       "package.json": JSON.stringify({
         devDependencies: { "@dovindustries/standards": "0.6.0" },
@@ -312,8 +332,23 @@ describe("never runs the standards from a remote tag", () => {
     assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
   });
 
-  test("still stops on an outdated install when the workflow names a commit SHA", () => {
-    const dir = project(SHA);
+  test("uses the package-lock.json version when package.json uses a range", () => {
+    const dir = project("");
+    write(dir, {
+      "frontend/package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "^0.6.0" },
+      }),
+      "frontend/package-lock.json": JSON.stringify({
+        packages: { "node_modules/@dovindustries/standards": { version: "0.6.0" } },
+      }),
+      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
+    });
+
+    assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
+  });
+
+  test("still stops on an outdated install when dovindustries.json omits version", () => {
+    const dir = project("");
     write(dir, {
       "package.json": JSON.stringify({
         devDependencies: { "@dovindustries/standards": "0.6.0" },
@@ -327,21 +362,6 @@ describe("never runs the standards from a remote tag", () => {
     assert.equal(result.status, 2);
     assert.match(result.stderr, /installed v0\.5\.1, but the project pins v0\.6\.0/);
     assert.deepEqual(result.runs, [], "nothing ran on the outdated copy");
-  });
-
-  test("reads the pinned version from the workflow tag or the package", async () => {
-    const { pinnedVersion } = await import("../hooks/gate-before-push.mjs");
-
-    assert.equal(pinnedVersion("v0.6.0", "nowhere"), "0.6.0");
-    const dir = tempDir();
-    write(dir, {
-      "package.json": JSON.stringify({
-        devDependencies: { "@dovindustries/standards": "0.6.0" },
-      }),
-    });
-    assert.equal(pinnedVersion(SHA, dir), "0.6.0");
-    assert.equal(pinnedVersion(undefined, dir), "0.6.0");
-    assert.equal(pinnedVersion("not-a-version", tempDir()), null);
   });
 });
 

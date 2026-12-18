@@ -15,7 +15,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 
 3. Do what it lists under "Next", then run the gate and commit.
 
-`setup` runs [step 1](#1-add-the-rules-and-checklists) below, then adds what the gate and CI are missing:
+`setup` runs [step 1](#1-add-the-rules-and-checklists) below, then adds what the gate is missing:
 
 - **JavaScript or TypeScript:** the gate's `package.json` scripts, and the
   standards' copies and lockfile in `.prettierignore`. It installs the gate's
@@ -23,18 +23,16 @@ The [README](../README.md) has the short version. This is the whole of it: what
   (`--no-install` lists them instead).
 - **ESLint:** with no ESLint config, it asks whether to create one with the
   shared rules, and installs their plugins. Only a person at a terminal is
-  asked; programs and CI never are, so nothing is created on anyone's behalf.
+  asked; programs never are, so nothing is created on anyone's behalf.
   If ESLint cannot load the new config, `setup` puts every file it changed
   back as it was and says why.
 - **Python:** `[tool.ruff]`, `[tool.mypy]` and `[tool.pytest.ini_options]` in
-  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`, which CI
-  installs.
-- **CI:** `.github/workflows/dovindustries.yml`, at a repository root.
+  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`.
 
-The project owns these files, so `setup` only adds: a script, table, line or
-workflow that is there is never changed. An existing ESLint config is code, so
-`setup` gives the lines to add instead of editing it. Running `setup` again
-changes nothing, so it is safe on an existing project too.
+The project owns these files, so `setup` only adds: a script, table or line
+that is there is never changed. An existing ESLint config is code, so `setup`
+gives the lines to add instead of editing it. Running `setup` again changes
+nothing, so it is safe on an existing project too.
 
 `setup` stops before changing a file that has edits git has not committed, so
 `git restore` and `git clean` can always undo it.
@@ -59,16 +57,14 @@ This puts:
 - **An `@AGENTS.md` line in `CLAUDE.md`**, creating the file if needed. Most
   agents read `AGENTS.md` on their own; Claude Code doesn't when a
   `CLAUDE.md` exists, and this line is its own documented fix.
-- **A git pre-push hook in this clone**, which runs every check CI runs
-  before every push, from any agent or person, and refuses the push when one
-  fails: the standards are up to date, the change and its Python files are
-  within the size limits, and the gate passes. It reads them from
-  `.github/workflows/dovindustries.yml`, so nothing is skipped when CI can't
-  run. A commit line `Large-change: <reason>` skips the change-size limit, as
-  the `large-change` label does on a pull request. `.git/hooks` isn't
-  committed, so each clone gets the hook when sync or `setup` runs there. Sync
-  leaves a pre-push hook of your own, or a hooks folder set with
-  `core.hooksPath`, as it is, and says so.
+- **A git pre-push hook in this clone**, which runs every check before every
+  push, from any agent or person, and refuses the push when one fails: the
+  standards are up to date, the change and its Python files are within the
+  size limits, and the gate passes. A commit line `Large-change: <reason>`
+  skips the change-size limit. `.git/hooks` isn't committed, so each clone
+  gets the hook when sync or `setup` runs there. Sync leaves a pre-push hook
+  of your own, or a hooks folder set with `core.hooksPath`, as it is, and says
+  so.
 - **Two hooks in `.claude/settings.json`**, keeping any settings already
   there. Claude Code lints each file as it is written. It also runs the gate
   before a `git push` that git's own hook won't check: where that hook isn't
@@ -184,58 +180,44 @@ Every project's gate has four checks: format, types, lint and tests.
   `check_untyped_defs = true` or `strict = true`; without one, mypy skips the
   body of every function that has no type hints.
 
-### 4. Add the CI checks
+### 4. Push checks and optional settings
 
-Create `.github/workflows/dovindustries.yml`:
-
-```yaml
-name: dovindustries
-
-on:
-  pull_request:
-    # labeled/unlabeled: adding or removing the large-change label re-runs the size check.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-  push:
-    branches: [main]
-
-jobs:
-  gate:
-    # Pin the full commit of the release you reviewed, never a moving tag.
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@<full-commit-of-0.15.0>
-    with:
-      version: <full-commit-of-0.15.0>
-```
-
-It runs, in order:
+On every push, the hook runs in order:
 
 - `--check`, at the repository root: fails if the project's copy of the
   standards is out of date.
-- `change-size`, on pull requests: fails over 1000 lines. Added lines count in
-  full and removed lines count a quarter. Lockfiles, the standards' own copies,
-  and files marked `linguist-generated` in `.gitattributes` aren't counted.
-  Label a pull request `large-change` to skip it.
-- `file-size`, on pull requests: fails if a Python file the change adds or
-  edits is over 400 lines of code. Ruff has no rule for file length.
-- `gate`, in `working-directory`: the project's format check, type check,
-  lint and tests. It refuses to run while one is missing, and every check
-  runs even after one fails. Run it locally too:
-  `npx @dovindustries/standards@0.15.0 gate`.
+- `change-size`: fails over 1000 lines. Added lines count in full and removed
+  lines count a quarter. Lockfiles, the standards' own copies, and files
+  marked `linguist-generated` in `.gitattributes` aren't counted. Add a
+  `Large-change: <reason>` line in a commit message to skip it.
+- `file-size`: fails if a Python file the change adds or edits is over 400
+  lines of code. Ruff has no rule for file length.
+- `gate`: the project's format check, type check, lint and tests. It refuses
+  to run while one is missing, and every check runs even after one fails. Run
+  it on its own too: `npx @dovindustries/standards@0.15.0 gate`.
 
-Settings, all optional, under `with:`:
+With the app at the repository root and standard `format:check` and `lint`
+scripts, no extra file is needed. To put the app in a subfolder or override the
+defaults, add `dovindustries.json` at the repository root:
 
-- **`working-directory`** (default `.`): the folder with the code, if it isn't
+```json
+{
+  "workingDirectory": "frontend",
+  "format": "format:changed $BASE",
+  "lint": "lint:changed $BASE",
+  "branch": "main"
+}
+```
+
+- **`workingDirectory`** (default `.`): the folder with the code, if it isn't
   the repository root. The rules stay at the root, where agents read them.
 - **`format`** (default `format:check`): the format-check script and its
   arguments. `$BASE` stands for the commit to compare with, so existing code
   can check changed files only: `format:changed $BASE`.
 - **`lint`** (default `lint`): the lint script and its arguments, with `$BASE`
   as for `format`: `lint:changed $BASE`.
-- **`install`** (default: chosen from the lockfile): the command that installs
-  dependencies. By default, pnpm, yarn or npm by lockfile, then
-  `requirements-dev.txt` or `requirements.txt`.
-- **`node-version`** (default: the newest LTS): the Node version. Pin it, so a
-  new Node release can't change your tests under you.
-- **`python-version`** (default: the newest 3.x): the Python version.
+- **`branch`** (default: `origin/HEAD`, then `main` or `master`): the base
+  branch to diff against.
 
 For existing code, check format and lint on changed files only: new and
 edited files must be clean, and the backlog is fixed as it is touched. A Python project's
@@ -249,6 +231,6 @@ project's build without warning.
 
 ## Why the files are copied in
 
-Every agent, every session and CI read the repository's own files, but not
+Every agent and every session read the repository's own files, but not
 plugins or settings installed on someone's machine. Copying the files in works
 everywhere, and the `--check` step keeps the copies honest.

@@ -1,6 +1,5 @@
 /**
- * `setup`: syncs the standards, then adds what the project's gate and CI are
- * missing.
+ * `setup`: syncs the standards, then adds what the project's gate is missing.
  *
  * Sync owns `.dovindustries/` and may overwrite it. Setup touches files the
  * project owns, so it only adds what is missing and never changes what is
@@ -13,78 +12,14 @@ import { dirname, join, resolve } from "node:path";
 import { askToCreate, createConfig, HOW_TO, INSTALL_FILES } from "./setup-eslint.mjs";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
-import { isPythonProject, readIfExists, version } from "./standards.mjs";
+import { isPythonProject } from "./standards.mjs";
 import { bear } from "./bear.mjs";
 import { lastLines, runQuietly } from "./run-quietly.mjs";
 import { withSpinner } from "./spinner.mjs";
 import { done, paint } from "./style.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
 
-const WORKFLOW = ".github/workflows/dovindustries.yml";
-const REQUIRES_PYTHON = /requires-python\s*=\s*"[^"]*>=\s*(3\.\d+)/;
-
 /** @typedef {import("./setup-javascript.mjs").SetupPlan} SetupPlan */
-
-/**
- * The CI caller workflow, pinned to this version of the standards.
- *
- * @param {string} projectDir
- * @param {{ javascript: boolean, python: boolean }} languages
- */
-function workflowText(projectDir, { javascript, python }) {
-  const branch = readIfExists(join(projectDir, ".git/HEAD")).match(
-    /^ref: refs\/heads\/(.+)$/m,
-  )?.[1];
-  const pythonVersion = readIfExists(join(projectDir, "pyproject.toml")).match(
-    REQUIRES_PYTHON,
-  )?.[1];
-  const settings = [
-    `      version: v${version}`,
-    ...(javascript
-      ? [
-          "      # The Node version setup ran on. Pinned, so a new Node release can't change",
-          "      # the tests under you; raise it on purpose, in its own change.",
-          `      node-version: "${process.versions.node.split(".")[0]}"`,
-        ]
-      : []),
-    ...(python && pythonVersion ? [`      python-version: "${pythonVersion}"`] : []),
-  ];
-  return `name: dovindustries
-
-on:
-  pull_request:
-    # labeled/unlabeled: adding or removing the large-change label re-runs the size check.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-  push:
-    branches: [${branch ?? "main"}]
-
-jobs:
-  gate:
-    uses: shrmanator/dovindustries-standards/.github/workflows/gate.yml@v${version}
-    with:
-${settings.join("\n")}
-`;
-}
-
-/**
- * @param {string} projectDir
- * @param {{ javascript: boolean, python: boolean }} languages
- * @returns {SetupPlan}
- */
-function planWorkflow(projectDir, languages) {
-  if (existsSync(join(projectDir, WORKFLOW))) return { changes: [], todo: [] };
-  // The workflow belongs at the repository root, which may be above an app folder.
-  if (!existsSync(join(projectDir, ".git"))) {
-    return {
-      changes: [],
-      todo: [
-        'Add the CI workflow: see "Add the CI checks" in docs/setup.md of the dovindustries-standards repo.',
-      ],
-    };
-  }
-  const text = workflowText(projectDir, languages);
-  return { changes: [{ path: WORKFLOW, text, summary: "created" }], todo: [] };
-}
 
 /**
  * @param {string} projectDir
@@ -96,7 +31,6 @@ function plan(projectDir) {
   const plans = [
     javascript ? planJavascript(projectDir) : null,
     python ? planPython(projectDir) : null,
-    planWorkflow(projectDir, { javascript, python }),
   ].filter((part) => part !== null);
   return {
     changes: plans.flatMap((part) => part.changes),
@@ -225,13 +159,12 @@ function planOrFail(/** @type {string} */ projectDir) {
 
 const HELP = `Usage: dovindustries-standards setup [project-dir]
 
-  Syncs the standards, then adds what the project's gate and CI are missing:
+  Syncs the standards, then adds what the project's gate is missing:
   package.json scripts and .prettierignore lines, or pyproject.toml tables and
-  requirements-dev.txt lines, and the CI workflow, and installs the tools the
-  gate needs with the project's package manager. With no ESLint config, it
-  asks whether to add one with the shared rules. It never changes what is
-  already there, and lists what is left to do by hand. Running it again
-  changes nothing.
+  requirements-dev.txt lines, and installs the tools the gate needs with the
+  project's package manager. With no ESLint config, it asks whether to add one
+  with the shared rules. It never changes what is already there, and lists what
+  is left to do by hand. Running it again changes nothing.
 
   It stops before changing a file that has edits git has not committed, so
   git can undo everything it does.

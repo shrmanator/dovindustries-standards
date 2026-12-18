@@ -1,8 +1,8 @@
 /**
  * Fails when a Python file a change adds or edits is over the length limit.
- * The write hook checks this as files are written; this is the CI backstop,
- * for files edited some other way. Only changed files are checked, so an
- * existing long file blocks nothing until someone edits it.
+ * The write hook checks this as files are written; this is the push-gate
+ * backstop, for files edited some other way. Only changed files are checked, so
+ * an existing long file blocks nothing until someone edits it.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";

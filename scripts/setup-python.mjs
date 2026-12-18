@@ -31,7 +31,7 @@ function pyprojectTables(projectDir) {
 }
 
 /**
- * The gate's tools in requirements-dev.txt, which CI installs.
+ * The gate's tools in requirements-dev.txt.
  *
  * @param {string} projectDir
  * @returns {import("./setup-javascript.mjs").FileChange | null}
@@ -43,7 +43,7 @@ function devRequirements(projectDir) {
     (tool) => !listed.has(tool),
   );
   if (!tools.length) return null;
-  // CI installs requirements-dev.txt instead of requirements.txt, so include it.
+  // Include requirements.txt so one install covers both app and dev tools.
   const header =
     !text && existsSync(join(projectDir, "requirements.txt")) ? "-r requirements.txt\n" : "";
   return {
@@ -89,7 +89,7 @@ export function planPython(projectDir) {
     changes: [pyprojectChange, requirements].filter((change) => change !== null),
     todo: [
       unpinned
-        ? "Pin the tools in requirements-dev.txt (ruff==<version>), so CI and every machine agree."
+        ? "Pin the tools in requirements-dev.txt (ruff==<version>), so every machine agrees."
         : null,
       ruffProblem(projectDir),
       hasTests ? null : "Add tests in tests/: the gate fails until there is one.",

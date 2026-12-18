@@ -37,11 +37,11 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   .claude/settings.json: lint each file as it is written, and run the gate
   before a push.
 
-  --check   Change nothing; exit 1 if the project's copy is out of date (for
-            CI). The gate command checks that the gate is complete.
+  --check   Change nothing; exit 1 if the project's copy is out of date.
+            The gate command checks that the gate is complete.
   --help    Show this message.
 
-  setup     Sync, then add what the project's gate and CI are missing.
+  setup     Sync, then add what the project's gate is missing.
 
   Run setup, gate, change-size or file-size with --help for details.
 `;

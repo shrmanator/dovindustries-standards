@@ -52,20 +52,11 @@ describe("setup guide and skill examples", () => {
 
 describe("versions", () => {
   test("every version the docs tell projects to pin is the current one", () => {
-    const pins = PINNING_DOCS.matchAll(
-      /(?:dovindustries-standards(?:#|\/\S*@)|version: )v([\d.]+)/g,
-    );
+    const pins = PINNING_DOCS.matchAll(/@dovindustries\/standards@([\d.]+)/g);
     const pinned = [...pins].map((m) => m[1]);
 
     assert.ok(pinned.length > 0);
     assert.deepEqual([...new Set(pinned)], [version]);
-  });
-
-  test("the workflow the docs tell projects to call exists", () => {
-    const paths = [...PINNING_DOCS.matchAll(/uses: shrmanator\/dovindustries-standards\/(\S+)@/g)];
-
-    assert.ok(paths.length > 0);
-    for (const [, path] of paths) assert.ok(existsSync(join(REPO_ROOT, path)), path);
   });
 
   test("every picture and link in the README points at a file that exists", () => {

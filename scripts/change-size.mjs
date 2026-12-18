@@ -193,8 +193,7 @@ export function runChangeSize(args) {
   const advice =
     "Split it into smaller changes that each do one thing. Mark generated files" +
     " linguist-generated in .gitattributes so they are not counted. A change that" +
-    " can't be split, such as a mechanical rename, takes the large-change label on" +
-    " its pull request, or a `Large-change: <reason>` line in a commit message" +
-    " before a push.";
+    " can't be split, such as a mechanical rename, takes a" +
+    " `Large-change: <reason>` line in a commit message before a push.";
   return { status: 1, stderr: `${report(result, options.max)}\n\n${advice}\n` };
 }

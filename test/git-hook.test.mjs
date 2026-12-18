@@ -24,9 +24,7 @@ function repo() {
 function project() {
   const dir = repo();
   write(dir, {
-    ".github/workflows/dovindustries.yml":
-      "on:\n  push:\n    branches: [main]\nwith:\n  version: v0.7.0\n",
-    "package.json": "{}\n",
+    "package.json": JSON.stringify({ devDependencies: { "@dovindustries/standards": "0.7.0" } }),
     [CLI]: FAKE_CLI,
     "node_modules/@dovindustries/standards/package.json": JSON.stringify({ version: "0.7.0" }),
   });

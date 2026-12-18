@@ -6,7 +6,6 @@ import { gateProblems } from "../scripts/gate.mjs";
 import { fakeCommand, runScript, tempDir, write } from "./helpers.mjs";
 
 const CLI = "scripts/cli.mjs";
-const WORKFLOW = ".github/workflows/dovindustries.yml";
 
 // Most tests check what setup writes, so they leave installing out.
 const setup = (project) => runScript(CLI, ["setup", project, "--no-install"]);
@@ -185,30 +184,15 @@ describe("setup, Python", () => {
   });
 });
 
-describe("setup, CI and reruns", () => {
-  test("creates the CI workflow at a repository root, pinned to the project's versions", () => {
+describe("setup, reruns", () => {
+  test("creates no CI workflow", () => {
     const javascript = newNextApp();
     const python = newPythonApp();
     setup(javascript);
     setup(python);
 
-    const node = process.versions.node.split(".")[0];
-    assert.match(readText(javascript, WORKFLOW), /branches: \[trunk\]/);
-    assert.match(readText(javascript, WORKFLOW), new RegExp(`node-version: "${node}"`));
-    assert.match(readText(python, WORKFLOW), /python-version: "3\.12"/);
-    assert.doesNotMatch(readText(python, WORKFLOW), /node-version/);
-  });
-
-  test("leaves a workflow that is there, and writes none outside a repository root", () => {
-    const project = newNextApp();
-    write(project, { [WORKFLOW]: "own\n" });
-    setup(project);
-    assert.equal(readText(project, WORKFLOW), "own\n");
-
-    const outside = tempDir();
-    write(outside, { "pyproject.toml": "" });
-    assert.match(setup(outside).stdout, /Add the CI workflow/);
-    assert.ok(!existsSync(join(outside, WORKFLOW)));
+    assert.equal(existsSync(join(javascript, ".github/workflows/dovindustries.yml")), false);
+    assert.equal(existsSync(join(python, ".github/workflows/dovindustries.yml")), false);
   });
 
   test("a second run changes nothing and reports the same", () => {

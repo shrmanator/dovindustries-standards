@@ -92,12 +92,12 @@ others when a change touches their area.
 
 - One change does one thing. Don't mix a refactor, a feature and a fix.
 - Aim for under 400 changed lines, not counting lockfiles and generated files.
-  CI fails a change over 1000; removed lines count a quarter, so deleting dead
-  code is never blocked. Split bigger work into a series of changes that each
-  leave the code working.
-- A change that can't be split, such as a mechanical rename, gets the
-  `large-change` label, which skips the size check. Say why in its
-  description.
+  The push check fails a change over 1000; removed lines count a quarter, so
+  deleting dead code is never blocked. Split bigger work into a series of
+  changes that each leave the code working.
+- A change that can't be split, such as a mechanical rename, takes a
+  `Large-change: <reason>` line in its commit message, which skips the size
+  check.
 
 ### Review standard
 

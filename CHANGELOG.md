@@ -7,9 +7,15 @@
   and elapsed seconds, instead of printing nothing until the end, so a long
   gate no longer looks like a hang. Failure reports keep their last-lines
   tail and fix hints unchanged.
-- The push hook never fetches the standards from a remote tag: without the
-  lockfile-backed install it blocks with the install command, and the pin is
-  read from the workflow tag or the locked dependency.
+- GitHub Actions is gone: projects get no workflow, and this repository has
+  none. The push hook is the gate, and reads its settings from the project
+  itself, with an optional `dovindustries.json` for a subfolder or other
+  scripts. Before, it skipped every check when the workflow file was missing.
+- `Large-change: <reason>` in a commit message skips the change-size check,
+  in place of a pull request label.
+- The push hook never fetches the standards from a remote tag: without an
+  installed copy it blocks with the install command, and the pin is read from
+  `dovindustries.json`, the `package.json` dependency or the lockfile.
 - A killed hook now kills its checks' whole process tree, so stopped shells
   leave no gate running behind them.
 
