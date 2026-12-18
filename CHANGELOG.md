@@ -2,6 +2,7 @@
 
 ## 0.15.0
 
+- The rules no longer set a reply format for agents.
 - The push hook streams each check's output live, tagged with the check name
   and elapsed seconds, instead of printing nothing until the end, so a long
   gate no longer looks like a hang. Failure reports keep their last-lines

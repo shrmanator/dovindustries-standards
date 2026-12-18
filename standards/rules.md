@@ -8,19 +8,6 @@ The detailed checklists are in `.dovindustries/checklists/`. Review every diff
 against the code smells, coding standard and testing checklists; open the
 others when a change touches their area.
 
-### Reply format
-
-Every reply to the user uses this shape:
-
-- **BOTTOM LINE** — one or two sentences.
-- **WHAT WE KNOW** — at most 3 short points.
-- **NEXT STEP** — usually one thing, not a list of ten.
-
-Caveats, alternatives, and technical detail go underneath, under a **Details**
-heading, and come up only when they become relevant. A final report (below)
-uses the same shape: the result is the bottom line, the checks go under what we
-know, and the architecture note goes under Details.
-
 ### Swappable boundaries
 
 - Every outside service (auth, database, AI model, email, payments, storage)
