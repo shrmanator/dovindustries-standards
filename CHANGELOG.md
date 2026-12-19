@@ -15,6 +15,11 @@
   none. The push hook is the gate, and reads its settings from the project
   itself, with an optional `dovindustries.json` for a subfolder or other
   scripts. Before, it skipped every check when the workflow file was missing.
+- A Python-only project could not push: the push check needs the standards
+  installed, and there was no `package.json` to install them from. `setup`
+  now installs them with npm, which makes a `package.json` holding only them,
+  and adds `node_modules/` to `.gitignore`. Such a `package.json` doesn't
+  make the project a JavaScript one, so its gate stays the Python gate.
 - `Large-change: <reason>` in a commit message skips the change-size check,
   in place of a pull request label.
 - The push hook never fetches the standards from a remote tag: without an

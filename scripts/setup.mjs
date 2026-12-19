@@ -7,12 +7,12 @@
  * writing any, so a file it can't read leaves the project as it was.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { askToCreate, createConfig, HOW_TO, INSTALL_FILES } from "./setup-eslint.mjs";
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
-import { isPythonProject } from "./standards.mjs";
+import { isJavascriptProject, isPythonProject } from "./standards.mjs";
 import { bear } from "./bear.mjs";
 import { lastLines, runQuietly } from "./run-quietly.mjs";
 import { withSpinner } from "./spinner.mjs";
@@ -26,7 +26,7 @@ import { assertProject, fail, runSync } from "./sync.mjs";
  * @returns {SetupPlan}
  */
 function plan(projectDir) {
-  const javascript = existsSync(join(projectDir, "package.json"));
+  const javascript = isJavascriptProject(projectDir);
   const python = isPythonProject(projectDir);
   const plans = [
     javascript ? planJavascript(projectDir) : null,

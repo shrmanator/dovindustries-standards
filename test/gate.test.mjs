@@ -54,6 +54,18 @@ describe("quality gate completeness", () => {
     assert.deepEqual(gateProblems(project), []);
   });
 
+  test("a package.json that only installs the standards leaves a Python project Python", () => {
+    const problems = problemsWith({
+      "pyproject.toml": "[project]\n",
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "github:x/y#v1.0.0" },
+      }),
+    });
+
+    assert.match(problems, /no Ruff config/);
+    assert.doesNotMatch(problems, /package\.json/);
+  });
+
   test("mypy must check functions without type hints", () => {
     const base = "[tool.ruff]\n\n[tool.pytest.ini_options]\n\n";
     const gate = (pyproject, files = {}) =>

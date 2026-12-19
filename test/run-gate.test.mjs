@@ -110,6 +110,20 @@ describe("gateCommands()", () => {
     assert.equal(gateCommands(project({ ...npm, "yarn.lock": "" }))[0][0], "yarn");
   });
 
+  test("runs only the Python checks where package.json only installs the standards", () => {
+    const dir = project({
+      "pyproject.toml": "",
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "github:x/y#v1.0.0" },
+      }),
+    });
+
+    assert.deepEqual(
+      gateCommands(dir).map((command) => command[2]),
+      ["ruff", "ruff", "mypy", "pytest"],
+    );
+  });
+
   test("runs typecheck only where there is a tsconfig.json", () => {
     const scripts = (dir) => gateCommands(dir).map((command) => command[2]);
     assert.deepEqual(scripts(project(npm)), ["format:check", "lint", "test"]);

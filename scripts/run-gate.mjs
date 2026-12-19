@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { gateProblems, npmScripts, TYPECHECK_SCRIPT, usesPyright } from "./gate.mjs";
-import { isPythonProject } from "./standards.mjs";
+import { isJavascriptProject, isPythonProject } from "./standards.mjs";
 
 export const USAGE = `Usage: dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
 
@@ -87,7 +87,7 @@ function pythonCommands(projectDir, testsRun) {
  */
 export function gateCommands(projectDir, scripts = {}) {
   const chosen = { ...DEFAULT_SCRIPTS, ...scripts };
-  const javascript = existsSync(join(projectDir, "package.json"));
+  const javascript = isJavascriptProject(projectDir);
   // A project whose npm test script is its Python suite runs it once, not twice.
   const testsRun = javascript && /\bpytest\b/.test(String(npmScripts(projectDir).test ?? ""));
   return [

@@ -182,6 +182,28 @@ describe("setup, Python", () => {
     assert.match(stdout, /Add tests in tests\//);
     assert.match(stdout, /Make the Ruff config extend/);
   });
+
+  test("installs the standards for a Python-only project, and keeps node_modules out of git", () => {
+    const project = newPythonApp();
+    write(project, { ".gitignore": "__pycache__/\n" });
+
+    const { stdout } = setup(project);
+
+    assert.match(
+      stdout,
+      /Install the tools: npm install -D github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+$/m,
+    );
+    assert.equal(readText(project, ".gitignore"), "__pycache__/\nnode_modules/\n");
+    // Once installed, the package.json that holds them changes nothing.
+    write(project, {
+      "package.json": JSON.stringify({
+        devDependencies: { "@dovindustries/standards": "github:x/y#v1.0.0" },
+      }),
+    });
+    const again = setup(project).stdout;
+    assert.doesNotMatch(again, /Install the tools/);
+    assert.doesNotMatch(again, /package\.json/);
+  });
 });
 
 describe("setup, reruns", () => {

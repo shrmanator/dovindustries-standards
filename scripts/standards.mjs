@@ -74,6 +74,29 @@ export function isPythonProject(projectDir) {
   return PYTHON_MARKERS.some((marker) => existsSync(join(projectDir, marker)));
 }
 
+/** The standards' own package name. */
+export const STANDARDS_PACKAGE = "@dovindustries/standards";
+
+/**
+ * True when the project's package.json is a JavaScript project's. Setup gives
+ * a Python-only project one that only installs the standards; that one leaves
+ * the project's gate its Python gate.
+ *
+ * @param {string} projectDir
+ */
+export function isJavascriptProject(projectDir) {
+  const path = join(projectDir, "package.json");
+  if (!existsSync(path)) return false;
+  try {
+    const { scripts, dependencies, devDependencies } = JSON.parse(readFileSync(path, "utf8"));
+    const names = Object.keys({ ...dependencies, ...devDependencies });
+    return scripts !== undefined || names.length !== 1 || names[0] !== STANDARDS_PACKAGE;
+  } catch {
+    // Still a JavaScript project's, so the gate can say what is wrong with it.
+    return true;
+  }
+}
+
 /**
  * Map of project path (posix) to the source file it is copied from.
  *

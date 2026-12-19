@@ -7,6 +7,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { hasPytestConfig, hasRuffConfig, hasTypeCheckerConfig, usesPyright } from "./gate.mjs";
+import { STANDARDS_SOURCE } from "./setup-javascript.mjs";
 import { readIfExists, withNewline } from "./standards.mjs";
 
 const SHARED_RUFF = ".dovindustries/ruff.toml";
@@ -63,6 +64,25 @@ function ruffProblem(projectDir) {
 }
 
 /**
+ * A Python-only project has no package.json to install the standards from, so
+ * npm makes one that holds only them, and git is told to ignore the install.
+ *
+ * @param {string} projectDir
+ * @returns {SetupPlan}
+ */
+function standardsInstall(projectDir) {
+  if (existsSync(join(projectDir, "package.json"))) return { changes: [], todo: [] };
+  const gitignore = readIfExists(join(projectDir, ".gitignore"));
+  const ignored = /^\/?node_modules\/?$/m.test(gitignore);
+  const text = `${withNewline(gitignore)}node_modules/\n`;
+  return {
+    changes: ignored ? [] : [{ path: ".gitignore", text, summary: "added node_modules/" }],
+    todo: [],
+    install: ["npm", "install", "-D", STANDARDS_SOURCE],
+  };
+}
+
+/**
  * The project's pyproject.toml and requirements-dev.txt, with what setup
  * would add.
  *
@@ -85,8 +105,12 @@ export function planPython(projectDir) {
     .split(/\r?\n/)
     .some((line) => tools.has(requirementName(line)) && !line.includes("=="));
   const hasTests = ["tests", "test"].some((dir) => existsSync(join(projectDir, dir)));
+  const standards = standardsInstall(projectDir);
   return {
-    changes: [pyprojectChange, requirements].filter((change) => change !== null),
+    changes: [pyprojectChange, requirements, ...standards.changes].filter(
+      (change) => change !== null,
+    ),
+    ...(standards.install && { install: standards.install }),
     todo: [
       unpinned
         ? "Pin the tools in requirements-dev.txt (ruff==<version>), so every machine agrees."

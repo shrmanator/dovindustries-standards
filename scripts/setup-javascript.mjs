@@ -8,12 +8,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ESLINT_PLUGINS, RULE_SET } from "./setup-eslint.mjs";
-import { readIfExists, version, withNewline } from "./standards.mjs";
+import { readIfExists, STANDARDS_PACKAGE, version, withNewline } from "./standards.mjs";
 
-const STANDARDS_PACKAGE = "@dovindustries/standards";
 // The same version as the command running now, from its tag on GitHub: the
 // standards are proprietary and not on npm.
-const STANDARDS_SOURCE = `github:shrmanator/dovindustries-standards#v${version}`;
+export const STANDARDS_SOURCE = `github:shrmanator/dovindustries-standards#v${version}`;
 const LOCKFILES = [
   ["pnpm-lock.yaml", "pnpm"],
   ["yarn.lock", "yarn"],

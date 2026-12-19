@@ -27,7 +27,10 @@ The [README](../README.md) has the short version. This is the whole of it: what
   If ESLint cannot load the new config, `setup` puts every file it changed
   back as it was and says why.
 - **Python:** `[tool.ruff]`, `[tool.mypy]` and `[tool.pytest.ini_options]` in
-  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`.
+  `pyproject.toml`, and the gate's tools in `requirements-dev.txt`. A project
+  with no `package.json` gets one from npm that only installs the standards,
+  which the push check runs, and `node_modules/` in `.gitignore`. Its gate
+  stays the Python gate.
 
 The project owns these files, so `setup` only adds: a script, table or line
 that is there is never changed. An existing ESLint config is code, so `setup`

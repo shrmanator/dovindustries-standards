@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { isPythonProject, readIfExists } from "./standards.mjs";
+import { isJavascriptProject, isPythonProject, readIfExists } from "./standards.mjs";
 
 /** npm scripts every JavaScript or TypeScript project's gate runs. */
 export const GATE_SCRIPTS = ["format:check", "lint", "test"];
@@ -129,7 +129,7 @@ function pythonProblems(projectDir) {
  */
 export function gateProblems(projectDir) {
   return [
-    ...(existsSync(join(projectDir, "package.json")) ? javascriptProblems(projectDir) : []),
+    ...(isJavascriptProject(projectDir) ? javascriptProblems(projectDir) : []),
     ...(isPythonProject(projectDir) ? pythonProblems(projectDir) : []),
   ];
 }
