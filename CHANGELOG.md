@@ -25,6 +25,9 @@
 - The push hook never fetches the standards from a remote tag: without an
   installed copy it blocks with the install command, and the pin is read from
   `dovindustries.json`, the `package.json` dependency or the lockfile.
+- The push hook no longer passes git's repository variables to the checks.
+  Git sets them for its hooks, and a test that ran git in a temporary folder
+  acted on the repository being pushed instead.
 - A killed hook now kills its checks' whole process tree, so stopped shells
   leave no gate running behind them.
 
