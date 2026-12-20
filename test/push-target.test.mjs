@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, test } from "node:test";
+import { pushFolder } from "../hooks/push-command.mjs";
+import { parsePushedRefs, pushPlan } from "../hooks/pushed-refs.mjs";
+import { git, tempDir } from "./helpers.mjs";
+import { HOOK, hook, project } from "./push-fixture.mjs";
+
+const ZERO = "0".repeat(40);
+/** @param {string} dir @param {string} ref */
+const sha = (dir, ref) =>
+  spawnSync("git", ["rev-parse", ref], { cwd: dir, encoding: "utf8" }).stdout.trim();
+
+/**
+ * Runs the hook as git's pre-push hook does, with the refs git sends on
+ * stdin; returns its result and the checks the stand-in standards ran.
+ *
+ * @param {string} dir
+ * @param {string[][]} lines
+ */
+function gitHook(dir, lines) {
+  const log = join(dir, "gate.log");
+  const result = spawnSync("node", [HOOK, "--git"], {
+    cwd: dir,
+    input: lines.map((words) => words.join(" ")).join("\n"),
+    encoding: "utf8",
+    env: { ...process.env, GATE_LOG: log, GATE_FAIL: join(dir, "fail") },
+  });
+  const runs = existsSync(log)
+    ? readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+    : [];
+  return { ...result, runs };
+}
+
+describe("which push git's hook checks", () => {
+  test("reads the refs git sends", () => {
+    assert.deepEqual(parsePushedRefs(`refs/heads/a ${"1".repeat(40)} refs/heads/a ${ZERO}\n`), [
+      {
+        localRef: "refs/heads/a",
+        localSha: "1".repeat(40),
+        remoteRef: "refs/heads/a",
+        remoteSha: ZERO,
+      },
+    ]);
+  });
+
+  test("a push that only deletes or sends tags has nothing to check", () => {
+    const head = "1".repeat(40);
+    for (const ref of [
+      ["(delete)", ZERO, "refs/heads/old", head],
+      ["refs/tags/v1.0.0", "2".repeat(40), "refs/tags/v1.0.0", ZERO],
+    ]) {
+      const [localRef, localSha, remoteRef, remoteSha] = ref;
+      assert.ok("skip" in pushPlan([{ localRef, localSha, remoteRef, remoteSha }], head));
+    }
+  });
+
+  test("refuses a branch other than the one checked out, naming it", () => {
+    const dir = project();
+    git(dir, "branch", "other", "HEAD~1");
+
+    const result = gitHook(dir, [
+      ["refs/heads/other", sha(dir, "other"), "refs/heads/other", ZERO],
+    ]);
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /this pushes other, but the checks run on the files checked out/);
+  });
+
+  test("checks the checked-out branch, and passes a deletion without checks", () => {
+    const dir = project();
+    const pushed = gitHook(dir, [["refs/heads/main", sha(dir, "HEAD"), "refs/heads/main", ZERO]]);
+    assert.equal(pushed.status, 0, pushed.stderr);
+    assert.match(pushed.stderr, /every check passed/);
+
+    const deleted = gitHook(dir, [["(delete)", ZERO, "refs/heads/old", sha(dir, "HEAD")]]);
+    assert.equal(deleted.status, 0);
+    assert.match(deleted.stderr, /only deletions or tags, so there was nothing to check/);
+  });
+});
+
+describe("a Large-change line covers only its own push", () => {
+  /** The base change-size gets, for a push whose remote copy is at `remote`. */
+  const sizeBase = (dir, remote) => {
+    rmSync(join(dir, "gate.log"), { force: true });
+    const { runs } = gitHook(dir, [
+      ["refs/heads/main", sha(dir, "HEAD"), "refs/heads/main", remote],
+    ]);
+    return runs.find(({ args }) => args[0] === "change-size")?.args[2] ?? "not checked";
+  };
+
+  test("later pushes of the branch measure what is new since the last one", () => {
+    const dir = project();
+    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
+
+    assert.equal(sizeBase(dir, ZERO), "not checked", "the push that brings the line");
+
+    const pushed = sha(dir, "HEAD");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "more work");
+    assert.equal(sizeBase(dir, pushed), pushed, "the next push counts only its own work");
+  });
+});
+
+describe("which repository the Claude Code hook checks", () => {
+  test("follows cd and git -C to the folder that pushes", () => {
+    assert.equal(pushFolder("cd app && git push", "/work"), resolve("/work", "app"));
+    assert.equal(pushFolder("git -C ../b push", "/work/a"), resolve("/work", "b"));
+    assert.equal(pushFolder('cd "/x y" ; FOO=1 git push', "/work"), resolve("/x y"));
+    assert.equal(pushFolder("git status", "/work"), null);
+  });
+
+  test("checks the repository a cd moved to, not the session's", () => {
+    const session = project();
+    const other = project();
+    const cwd = tempDir();
+    const command = `cd ${JSON.stringify(other)} && git push --no-verify`;
+
+    const result = hook(session, command, { fail: "gate", input: { cwd } });
+
+    assert.equal(result.status, 2, "the other repository's failing gate blocks it");
+    assert.ok(
+      result.runs.every(({ cwd: ran }) => ran.startsWith(other)),
+      JSON.stringify(result.runs),
+    );
+  });
+
+  test("starts from the folder Claude Code says the command runs in", () => {
+    const session = project();
+    const other = project();
+
+    const result = hook(session, "git push --no-verify", { fail: "gate", input: { cwd: other } });
+
+    assert.equal(result.status, 2);
+    assert.ok(result.runs.every(({ cwd: ran }) => ran.startsWith(other)));
+  });
+});

@@ -32,29 +32,15 @@ import {
   outdatedInstall,
   STANDARDS_PKG,
 } from "./gate-config.mjs";
+import { isPush, pushFolder } from "./push-command.mjs";
+import { parsePushedRefs, pushPlan } from "./pushed-refs.mjs";
 import { runCheck } from "./run-check.mjs";
+
+export { isPush };
 
 const OUTPUT_LINES = 80;
 
 /** @typedef {import("./gate-config.mjs").GateSettings} GateSettings */
-
-/**
- * True when one of the shell command's parts runs `git push`, with or without
- * git options before it, such as `git -C app push`.
- *
- * @param {string} command
- */
-export function isPush(command) {
-  return command.split(/[;&|\n()]+/).some((part) => {
-    const words = part.trim().split(/\s+/);
-    let i = 0;
-    while (/^\w+=/.test(words[i] ?? "")) i += 1; // FOO=bar git push
-    if (words[i] !== "git") return false;
-    i += 1;
-    while (words[i]?.startsWith("-")) i += ["-C", "-c"].includes(words[i]) ? 2 : 1;
-    return words[i] === "push";
-  });
-}
 
 /**
  * The commit the branch started from, to compare changes against: where it
@@ -120,15 +106,42 @@ const gitNotice = (message) => {
 };
 
 /**
- * The reason a commit on the branch gives for a change over the size limit;
+ * The reason a commit in `from..to` gives for a change over the size limit;
  * null when none does.
  *
  * @param {string} projectDir
- * @param {string} base
+ * @param {string} from
+ * @param {string} [to]
  */
-function largeChangeReason(projectDir, base) {
-  const log = git(projectDir, ["log", "--format=%B", `${base}..HEAD`]);
+function largeChangeReason(projectDir, from, to = "HEAD") {
+  const log = git(projectDir, ["log", "--format=%B", `${from}..${to}`]);
   return log.stdout?.match(/^Large-change:[ \t]*(\S.*)$/m)?.[1] ?? null;
+}
+
+/** @param {string} projectDir @param {string} older @param {string} newer */
+const isAncestor = (projectDir, older, newer) =>
+  git(projectDir, ["merge-base", "--is-ancestor", older, newer]).status === 0;
+
+/**
+ * What the size limit measures. A Large-change line covers the push that
+ * brings it: on later pushes of the branch, the new work since the remote's
+ * copy is measured, so the line can't excuse whatever comes after it.
+ *
+ * @param {string} projectDir
+ * @param {string} base Where the branch left the default branch.
+ * @param {string | null} pushedBefore The branch's commit on the remote.
+ * @returns {{ reason: string | null, sizeBase: string, since: string | null }}
+ */
+function sizeLimit(projectDir, base, pushedBefore) {
+  const since =
+    pushedBefore &&
+    isAncestor(projectDir, base, pushedBefore) &&
+    isAncestor(projectDir, pushedBefore, "HEAD")
+      ? pushedBefore
+      : null;
+  const reason = largeChangeReason(projectDir, since ?? base);
+  const earlier = since && !reason ? largeChangeReason(projectDir, base, since) : null;
+  return { reason, sizeBase: earlier && since ? since : base, since: earlier };
 }
 
 /**
@@ -136,16 +149,17 @@ function largeChangeReason(projectDir, base) {
  * app's folder.
  *
  * @param {GateSettings} settings
- * @param {{ projectDir: string, workDir: string, base: string, sizeExempt: boolean }} where
+ * @param {{ projectDir: string, workDir: string, base: string, sizeBase: string,
+ *   sizeExempt: boolean }} where
  * @returns {Check[]}
  */
-function pushChecks(settings, { projectDir, workDir, base, sizeExempt }) {
+function pushChecks(settings, { projectDir, workDir, base, sizeBase, sizeExempt }) {
   const options = ["--format", settings.format, "--lint", settings.lint].map((value) =>
     value.replaceAll("$BASE", base),
   );
   const changeSize = {
     name: "change size",
-    args: ["change-size", "--base", base],
+    args: ["change-size", "--base", sizeBase],
     cwd: projectDir,
   };
   return [
@@ -209,8 +223,9 @@ function readiness(projectDir) {
  *
  * @param {string} projectDir
  * @param {Notice} notice
+ * @param {string | null} [pushedBefore] The pushed branch's commit on the remote.
  */
-export async function gateBeforePush(projectDir, notice) {
+export async function gateBeforePush(projectDir, notice, pushedBefore = null) {
   const ready = readiness(projectDir);
   if (!ready) {
     notice(
@@ -224,9 +239,11 @@ export async function gateBeforePush(projectDir, notice) {
   }
   const { settings, workDir, runner } = ready;
   const base = baseCommit(projectDir, settings.branch);
-  const reason = largeChangeReason(projectDir, base);
+  const { reason, sizeBase, since } = sizeLimit(projectDir, base, pushedBefore);
   if (reason) notice(`dovindustries: change size not checked. Large-change: ${reason}`);
-  const checks = pushChecks(settings, { projectDir, workDir, base, sizeExempt: Boolean(reason) });
+  if (since) notice(`dovindustries: change size counts only what is new since the last push.`);
+  const sizeExempt = Boolean(reason);
+  const checks = pushChecks(settings, { projectDir, workDir, base, sizeBase, sizeExempt });
   const failures = [];
   for (const check of checks) {
     const result = await runCheck(runner, check);
@@ -242,13 +259,40 @@ export async function gateBeforePush(projectDir, notice) {
   return 0;
 }
 
-/** @returns {string} The Bash command the agent is about to run. */
-function readCommand() {
+/** @returns {string} What git or Claude Code sent on stdin. */
+function readInput() {
   try {
-    return String(JSON.parse(readFileSync(0, "utf8"))?.tool_input?.command ?? "");
+    return readFileSync(0, "utf8");
   } catch {
     return "";
   }
+}
+
+/**
+ * The Bash command the agent is about to run, and the folder it starts in.
+ *
+ * @param {string} fallbackDir
+ */
+function readToolCall(fallbackDir) {
+  try {
+    const input = JSON.parse(readInput());
+    const cwd = typeof input?.cwd === "string" && input.cwd ? input.cwd : fallbackDir;
+    return { command: String(input?.tool_input?.command ?? ""), cwd };
+  } catch {
+    return { command: "", cwd: fallbackDir };
+  }
+}
+
+/** The repository's top folder for `dir`, or `dir` outside one. @param {string} dir */
+function repositoryRoot(dir) {
+  const top = git(dir, ["rev-parse", "--show-toplevel"]);
+  return top.status === 0 ? resolve(top.stdout.trim()) : dir;
+}
+
+/** The current branch's commit on its remote, if it has one. @param {string} dir */
+function upstreamCommit(dir) {
+  const upstream = git(dir, ["rev-parse", "--verify", "--quiet", "@{upstream}"]);
+  return upstream.status === 0 ? upstream.stdout.trim() : null;
 }
 
 /**
@@ -265,16 +309,19 @@ export function gitHookRunsGate(projectDir) {
 }
 
 /**
- * The Claude Code hook: gate a push that git's own hook won't.
+ * The Claude Code hook: gate a push that git's own hook won't, in the
+ * repository the command pushes from, which a `cd` may have changed.
  *
- * @param {string} projectDir
+ * @param {string} sessionDir
  */
-async function claudeHook(projectDir) {
-  const command = readCommand();
-  if (!isPush(command)) return 0;
+async function claudeHook(sessionDir) {
+  const { command, cwd } = readToolCall(sessionDir);
+  const folder = pushFolder(command, cwd);
+  if (!folder) return 0;
+  const projectDir = repositoryRoot(folder);
   const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
   if (gitHookRunsGate(projectDir) && !skipsGitHook) return 0;
-  const status = await gateBeforePush(projectDir, claudeNotice);
+  const status = await gateBeforePush(projectDir, claudeNotice, upstreamCommit(projectDir));
   // Claude Code blocks the whole Bash command, not only its push.
   if (status === 2 && /\bgit\b[^;&|]*\bcommit\b/.test(command)) {
     process.stderr.write(
@@ -284,8 +331,28 @@ async function claudeHook(projectDir) {
   return status;
 }
 
+/**
+ * git's pre-push hook: check the push git describes on stdin, which may
+ * delete a branch or send one other than the one checked out.
+ *
+ * @param {string} projectDir
+ */
+async function gitHook(projectDir) {
+  const head = git(projectDir, ["rev-parse", "HEAD"]).stdout.trim();
+  const plan = pushPlan(parsePushedRefs(readInput()), head);
+  if ("skip" in plan) {
+    gitNotice(plan.skip);
+    return 0;
+  }
+  if ("blocked" in plan) {
+    process.stderr.write(`Push blocked: ${plan.blocked}`);
+    return 2;
+  }
+  return gateBeforePush(projectDir, gitNotice, plan.pushedBefore);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.exitCode = await (process.argv.includes("--git")
-    ? gateBeforePush(process.cwd(), gitNotice)
+    ? gitHook(process.cwd())
     : claudeHook(resolve(process.env.CLAUDE_PROJECT_DIR ?? process.cwd())));
 }

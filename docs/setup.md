@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.16.1 setup
+   npx github:shrmanator/dovindustries-standards#v0.16.2 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -61,7 +61,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.1 update
+npx github:shrmanator/dovindustries-standards#v0.16.2 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +71,7 @@ npx github:shrmanator/dovindustries-standards#v0.16.1 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.1
+npx github:shrmanator/dovindustries-standards#v0.16.2
 ```
 
 This puts:
@@ -88,14 +88,19 @@ This puts:
   push, from any agent or person, and refuses the push when one fails: the
   standards are up to date, the change and its Python files are within the
   size limits, and the gate passes. A commit line `Large-change: <reason>`
-  skips the change-size limit. `.git/hooks` isn't committed, so each clone
+  skips the change-size limit for the push that brings it; later pushes of
+  the branch count only what is new since. The checks run on the files
+  checked out, so the hook refuses a push of another branch, and lets a push
+  that only deletes branches or sends tags through unchecked. `.git/hooks`
+  isn't committed, so each clone
   gets the hook when sync or `setup` runs there. Sync leaves a pre-push hook
   of your own, or a hooks folder set with `core.hooksPath`, as it is, and says
   so.
 - **Two hooks in `.claude/settings.json`**, keeping any settings already
   there. Claude Code lints each file as it is written. It also runs the gate
   before a `git push` that git's own hook won't check: where that hook isn't
-  installed, or the push uses `--no-verify`. That hook is set to block when it
+  installed, or the push uses `--no-verify`. It checks the repository the
+  push runs in, following a `cd` or `git -C` in the command. That hook is set to block when it
   crashes or times out, so a broken hook never lets a push through.
 
 Commit the result. If the project has its own write hook that lints, remove it
@@ -111,7 +116,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.16.1 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.16.2 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:

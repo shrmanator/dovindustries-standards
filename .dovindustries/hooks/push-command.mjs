@@ -1,0 +1,64 @@
+/**
+ * Reads a shell command the way the Claude Code hook needs: whether it runs
+ * `git push`, and in which folder, following `cd` and `git -C` on the way.
+ */
+import { resolve } from "node:path";
+
+/** @param {string} word */
+const unquote = (word) => word.replace(/^(["'])(.*)\1$/, "$2");
+
+/**
+ * The words of one part of the command, after any `FOO=bar` assignments.
+ *
+ * @param {string} part
+ */
+function words(part) {
+  const all = part.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  let i = 0;
+  while (/^\w+=/.test(all[i] ?? "")) i += 1;
+  return all.slice(i);
+}
+
+/**
+ * The folder a `git ...` part runs in, and whether it is a push.
+ *
+ * @param {string[]} args The words after `git`.
+ * @param {string} dir
+ */
+function gitPart(args, dir) {
+  let at = dir;
+  let i = 0;
+  while (args[i]?.startsWith("-")) {
+    if (args[i] === "-C") at = resolve(at, unquote(args[i + 1] ?? ""));
+    i += ["-C", "-c"].includes(args[i]) ? 2 : 1;
+  }
+  return { at, push: args[i] === "push" };
+}
+
+/**
+ * The folder the command's first `git push` runs in, following each `cd` and
+ * `git -C` before it from `startDir`; null when the command doesn't push.
+ *
+ * @param {string} command
+ * @param {string} startDir
+ * @returns {string | null}
+ */
+export function pushFolder(command, startDir) {
+  let dir = startDir;
+  for (const part of command.split(/[;&|\n()]+/)) {
+    const [program, ...args] = words(part);
+    if (program === "cd" && args[0]) dir = resolve(dir, unquote(args[0]));
+    if (program !== "git") continue;
+    const { at, push } = gitPart(args, dir);
+    if (push) return at;
+  }
+  return null;
+}
+
+/**
+ * True when one of the shell command's parts runs `git push`, with or without
+ * git options before it, such as `git -C app push`.
+ *
+ * @param {string} command
+ */
+export const isPush = (command) => pushFolder(command, ".") !== null;

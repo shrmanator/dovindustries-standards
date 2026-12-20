@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.16.2
+
+- The push check checks what is actually pushed. git's hook reads the refs
+  being pushed: a push of a branch other than the one checked out is refused,
+  since the checks run on the files checked out, and a push that only deletes
+  branches or sends tags runs no checks.
+- From Claude Code, the push check checks the repository the push runs in,
+  following a `cd` or `git -C` in the command, not always the session's.
+- A `Large-change:` line covers the push that brings it. Later pushes of the
+  branch count only what is new since the last push, instead of skipping the
+  size limit for good.
+
 ## 0.16.1
 
 - Every command the standards suggest runs the copy installed in the project

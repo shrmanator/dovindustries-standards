@@ -60,12 +60,12 @@ export function project(pin = "0.6.0") {
 }
 
 /** Runs the hook as Claude Code would, for one Bash command. */
-export function hook(dir, command, { fail = "", env = {} } = {}) {
+export function hook(dir, command, { fail = "", env = {}, input = {} } = {}) {
   const log = join(dir, "gate.log");
   const failFlag = join(dir, "fail");
   write(dir, { fail });
   const result = spawnSync("node", [HOOK], {
-    input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
+    input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, ...input }),
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PROJECT_DIR: dir, GATE_LOG: log, GATE_FAIL: failFlag, ...env },
   });
