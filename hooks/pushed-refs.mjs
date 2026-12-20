@@ -44,7 +44,8 @@ export function pushPlan(refs, head) {
   const sent = refs.filter(
     ({ localRef, localSha }) => !localRef.startsWith("refs/tags/") && !NO_COMMIT.test(localSha),
   );
-  if (refs.length && !sent.length) {
+  if (!refs.length) return { skip: "dovindustries: nothing to push, so nothing to check." };
+  if (!sent.length) {
     return {
       skip: "dovindustries: this push sends no branch, only deletions or tags, so there was nothing to check.",
     };

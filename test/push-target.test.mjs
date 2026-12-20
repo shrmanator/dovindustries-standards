@@ -49,8 +49,9 @@ describe("which push git's hook checks", () => {
     ]);
   });
 
-  test("a push that only deletes or sends tags has nothing to check", () => {
+  test("a push that sends nothing, only deletes, or sends tags has nothing to check", () => {
     const head = "1".repeat(40);
+    assert.ok("skip" in pushPlan([], head));
     for (const ref of [
       ["(delete)", ZERO, "refs/heads/old", head],
       ["refs/tags/v1.0.0", "2".repeat(40), "refs/tags/v1.0.0", ZERO],

@@ -145,13 +145,20 @@ function cleanEnv() {
   );
 }
 
-/** Runs the push hook as git's pre-push hook would. @param {string} dir */
+/**
+ * Runs the push hook as git's pre-push hook would, pushing the checked-out
+ * branch to a remote that doesn't have it yet.
+ *
+ * @param {string} dir
+ */
 function runGateHook(dir) {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" });
   return spawnSync(
     process.execPath,
     [join(dir, ".dovindustries/hooks/gate-before-push.mjs"), "--git"],
     {
       cwd: dir,
+      input: `refs/heads/main ${head.stdout.trim()} refs/heads/main ${"0".repeat(40)}\n`,
       encoding: "utf8",
       env: cleanEnv(),
     },
