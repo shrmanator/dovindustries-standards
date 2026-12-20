@@ -7,15 +7,16 @@ dovindustries first.
 2. If a machine can check it, add or change the lint rule, with a test that
    fails without it.
 3. Bump the version in `package.json` and the version in the README and
-   `docs/setup.md`, and add an entry to `CHANGELOG.md`. The tests fail if they disagree.
+   `docs/setup.md`, run `npm install --package-lock-only` so the lockfile
+   agrees, and add an entry to `CHANGELOG.md`. The tests fail if they disagree.
 4. Run `node scripts/cli.mjs .` to refresh this repo's own copy of the
    standards (`AGENTS.md`, `.dovindustries/`, `.claude/`): the repo follows
    its own rules, and `--check` fails while the copy is out of date.
 5. Run `node scripts/cli.mjs gate`: format check, type check, lint and tests.
 6. Push to `master`. The push hook runs every check first, as in any project.
 
-Development needs Node 22 or later, and Ruff for the Python
-tests.
+Development needs Node 22.13 or later, and `python3` with Ruff for the
+Python tests.
 
 ## Releasing
 

@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.16.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.16.1 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -42,10 +42,11 @@ nothing, so it is safe on an existing project too.
 
 ## Updating
 
-From the project root:
+From the project root, after `npm install` (or the project's package manager)
+in a fresh clone:
 
 ```sh
-npx dovindustries-standards update
+npx --no dovindustries-standards update
 ```
 
 It finds the newest release on GitHub, installs it with the project's package
@@ -54,6 +55,15 @@ and hooks from it. The lockfile records the exact commit installed. It changes
 nothing while `package.json` or the lockfile has changes git has not
 committed.
 
+`--no` runs only the copy installed in the project: without it, npx fetches a
+package of that name from the npm registry when none is installed.
+
+A project on v0.15.0 or older has no `update` yet. Move it once with:
+
+```sh
+npx github:shrmanator/dovindustries-standards#v0.16.1 update
+```
+
 ## An existing project, by hand
 
 ### 1. Add the rules and checklists
@@ -61,7 +71,7 @@ committed.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.0
+npx github:shrmanator/dovindustries-standards#v0.16.1
 ```
 
 This puts:
@@ -101,7 +111,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.16.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.16.1 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -211,7 +221,8 @@ On every push, the hook runs in order:
   lines of code. Ruff has no rule for file length.
 - `gate`: the project's format check, type check, lint and tests. It refuses
   to run while one is missing, and every check runs even after one fails. Run
-  it on its own too: `npx github:shrmanator/dovindustries-standards#v0.16.0 gate`.
+  it on its own too: `npx --no dovindustries-standards gate`. Python checks run
+  with the active virtual environment's Python, else `python3`.
 
 With the app at the repository root and standard `format:check` and `lint`
 scripts, no extra file is needed. To put the app in a subfolder or override the
@@ -239,12 +250,6 @@ defaults, add `dovindustries.json` at the repository root:
 For existing code, check format and lint on changed files only: new and
 edited files must be clean, and the backlog is fixed as it is touched. A Python project's
 dependencies must include its tools: Ruff, the type checker and pytest.
-
-## Updating a project
-
-Change the version in the commands above, run step 1 again, and commit. Projects
-move to a new version when they choose, so a change here never breaks another
-project's build without warning.
 
 ## Why the files are copied in
 

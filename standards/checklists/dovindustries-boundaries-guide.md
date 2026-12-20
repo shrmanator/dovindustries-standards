@@ -68,5 +68,5 @@ extend = ".dovindustries/ruff.toml"
 
 ## Existing code
 
-Lint only changed files in CI. New and edited files must be clean; the backlog
+Lint only changed files on push. New and edited files must be clean; the backlog
 is fixed as it is touched.

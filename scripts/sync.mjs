@@ -22,10 +22,12 @@ import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHooks, readSettings, withCurrentHooks } from "./settings.mjs";
 import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
 
-const SYNC_COMMAND = `npx @dovindustries/standards@${version}`;
+// Runs the project's installed copy, never one fetched from the npm registry.
+const SYNC_COMMAND = "npx --no dovindustries-standards";
 const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
-       dovindustries-standards setup [project-dir]
+       dovindustries-standards setup [--no-install] [project-dir]
+       dovindustries-standards update [project-dir]
        dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
        dovindustries-standards file-size --base <ref>
@@ -44,7 +46,7 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   setup     Sync, then add what the project's gate is missing.
   update    Install the newest release from GitHub, then sync from it.
 
-  Run setup, gate, change-size or file-size with --help for details.
+  Run setup, update, gate, change-size or file-size with --help for details.
 `;
 
 /**
@@ -118,7 +120,11 @@ function check({ projectDir, settingsPath, expected }) {
   if (!hasCurrentHooks(settingsOrFail(settingsPath))) {
     problems.push("out of date: the hooks in .claude/settings.json");
   }
-  if (problems.length) fail(`${problems.join("\n")}\n\nTo update, run: ${SYNC_COMMAND}`);
+  if (problems.length) {
+    fail(
+      `${problems.join("\n")}\n\nTo restore them from the installed v${version}, run: ${SYNC_COMMAND}`,
+    );
+  }
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
 }
 

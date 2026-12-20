@@ -69,13 +69,25 @@ function javascriptCommands(projectDir, scripts) {
 }
 
 /**
+ * The Python that runs the checks: the active virtual environment's, where
+ * one is active, so its pinned tools run; else python3.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [platform]
+ */
+export function python(env = process.env, platform = process.platform) {
+  if (!env.VIRTUAL_ENV) return "python3";
+  return join(env.VIRTUAL_ENV, platform === "win32" ? "Scripts/python.exe" : "bin/python");
+}
+
+/**
  * @param {string} projectDir
  * @param {boolean} testsRun True when the npm test script already runs pytest.
  */
 function pythonCommands(projectDir, testsRun) {
   const types = usesPyright(projectDir) ? ["pyright"] : ["mypy", "."];
   const checks = [["ruff", "check", "."], ["ruff", "format", "--check", "."], types];
-  return [...checks, ...(testsRun ? [] : [["pytest"]])].map((check) => ["python3", "-m", ...check]);
+  return [...checks, ...(testsRun ? [] : [["pytest"]])].map((check) => [python(), "-m", ...check]);
 }
 
 /**
@@ -164,8 +176,12 @@ export function runGate(args, projectDir = process.cwd()) {
   if (missing.length) return { status: 1, stderr: `${missing.join("\n")}\n` };
   const commands = gateCommands(projectDir, options.scripts);
   if (!commands.length) return { status: 1, stderr: "no package.json or Python project here\n" };
-  // Checked on every platform, so a gate that runs on one runs on all.
-  const unsafe = commands.flat().find((word) => !PLAIN_WORD.test(word));
+  // Checked on every platform, so a gate that runs on one runs on all. The
+  // virtual environment's Python is a path, run without a shell.
+  const words = commands.flatMap(([program, ...rest]) =>
+    program === python() ? rest : [program, ...rest],
+  );
+  const unsafe = words.find((word) => !PLAIN_WORD.test(word));
   if (unsafe) return { status: 1, stderr: `not a plain word: ${unsafe}\n\n${USAGE}` };
   const failed = commands.filter((command) => fails(command, projectDir));
   if (failed.length) {

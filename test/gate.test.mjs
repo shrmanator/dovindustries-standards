@@ -118,7 +118,13 @@ describe("a package.json beside Python", () => {
       /package\.json/,
     );
     assert.match(
-      withPackage({ devDependencies: { ...standards, react: "1.0.0" } }),
+      withPackage({ dependencies: { react: "1.0.0" }, devDependencies: standards }),
+      /package\.json/,
+    );
+    assert.match(withPackage({ scripts: { typecheck: "tsc" } }), /package\.json/);
+    // An npm tool for the Python code doesn't make it a JavaScript project.
+    assert.doesNotMatch(
+      withPackage({ devDependencies: { ...standards, pyright: "1.0.0" } }),
       /package\.json/,
     );
   });

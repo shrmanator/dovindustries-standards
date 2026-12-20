@@ -10,12 +10,14 @@ const read = (dir, path) => readFileSync(join(dir, path), "utf8");
 
 /**
  * A package manager that records what it was asked to install, then puts a
- * standards command in node_modules that records what it was asked to sync.
+ * standards command in node_modules that records what it was asked to sync,
+ * and exits with `syncExit`.
  *
  * @param {string} name
  * @param {number} exitCode
+ * @param {number} syncExit
  */
-const fakeInstaller = (name, exitCode = 0) =>
+const fakeInstaller = (name, exitCode = 0, syncExit = 0) =>
   fakeCommand(
     name,
     `import { mkdirSync, writeFileSync } from "node:fs";
@@ -24,7 +26,7 @@ if (${exitCode}) { console.error("ERR_FETCH no such tag"); process.exit(${exitCo
 mkdirSync("node_modules/@dovindustries/standards/scripts", { recursive: true });
 writeFileSync(
   "node_modules/@dovindustries/standards/scripts/cli.mjs",
-  'import { writeFileSync } from "node:fs";\\nwriteFileSync("synced-with.txt", process.argv.slice(2).join(" "));\\n',
+  'import { writeFileSync } from "node:fs";\\nwriteFileSync("synced-with.txt", process.argv.slice(2).join(" "));\\nprocess.exit(${syncExit});\\n',
 );
 `,
   );
@@ -47,7 +49,7 @@ async function withPath(env, run) {
   }
 }
 
-describe("update", () => {
+describe("update: the newest release", () => {
   test("picks the newest version tag by number, and ignores other tags", () => {
     const listed = ["v0.9.2", "v0.15.0", "v0.14.1", "latest", "v1.0.0-beta"]
       .map((tag) => `${SHA}\trefs/tags/${tag}`)
@@ -56,7 +58,9 @@ describe("update", () => {
     assert.equal(newestRelease(`${listed}\n`), "0.15.0");
     assert.equal(newestRelease(""), null);
   });
+});
 
+describe("update: installing a release", () => {
   test("installs the release with the project's package manager, then syncs from the new copy", async () => {
     const project = tempDir();
     write(project, { "package.json": "{}\n", "pnpm-lock.yaml": "" });
@@ -68,6 +72,42 @@ describe("update", () => {
       read(project, "installed-with.txt"),
       "add -D github:shrmanator/dovindustries-standards#v9.9.9",
     );
+    assert.equal(read(project, "synced-with.txt"), project);
+  });
+
+  test("says which release the project moved from", async () => {
+    const project = tempDir();
+    write(project, {
+      "package.json": "{}\n",
+      "node_modules/@dovindustries/standards/package.json": '{"version":"0.15.0"}',
+    });
+
+    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.message, "Moved from v0.15.0 to v9.9.9, the newest release.");
+  });
+
+  test("fails, and says so, when syncing from the new copy fails", async () => {
+    const project = tempDir();
+    write(project, { "package.json": "{}\n" });
+
+    const result = await withPath(fakeInstaller("npm", 0, 1), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 1);
+    assert.equal(result.message, "installed v9.9.9, but syncing its files failed");
+  });
+
+  test("installs in the app's folder that dovindustries.json names", async () => {
+    const project = tempDir();
+    write(project, {
+      "dovindustries.json": '{"workingDirectory": "frontend"}',
+      "frontend/package.json": "{}\n",
+    });
+
+    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 0, result.message);
+    assert.match(read(project, "frontend/installed-with.txt"), /#v9\.9\.9$/);
     assert.equal(read(project, "synced-with.txt"), project);
   });
 

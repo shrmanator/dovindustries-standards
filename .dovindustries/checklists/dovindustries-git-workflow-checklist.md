@@ -654,7 +654,7 @@ git merge --ff-only feature-branch
 
 ### Before Merging
 
-- [ ] **CI passes** — All checks green
+- [ ] **Checks pass** — The push check passed
 - [ ] **Approved by reviewer** — Required reviews complete
 - [ ] **Conflicts resolved** — Up to date with target branch
 - [ ] **No unaddressed comments** — All feedback handled

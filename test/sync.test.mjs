@@ -203,7 +203,10 @@ describe("sync --check", () => {
     assert.match(result.stderr, /missing: the "@AGENTS\.md" line in CLAUDE\.md/);
     assert.match(result.stderr, /out of date: \.dovindustries\/checklists\//);
     assert.match(result.stderr, /out of date: the hooks in \.claude\/settings\.json/);
-    assert.match(result.stderr, /run: npx @dovindustries\/standards@\d+\.\d+\.\d+/);
+    assert.match(
+      result.stderr,
+      /installed v\d+\.\d+\.\d+, run: npx --no dovindustries-standards$/m,
+    );
   });
 
   test("passes right after a sync", () => {
@@ -303,6 +306,13 @@ describe("sync refuses unsafe runs", () => {
     // Node reads the home folder from HOME, or USERPROFILE on Windows.
     const env = { HOME: home, USERPROFILE: home };
     assert.match(runScript(SYNC, [home], { env }).stderr, /home folder/);
+  });
+
+  test("names a mistyped command as one, rather than as a missing folder", () => {
+    const result = runScript(SYNC, ["updat"], { cwd: tempProject() });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /unknown command "updat"\. The commands are setup, update/);
   });
 
   test("refuses a missing folder, two folders, or a .claude file", () => {

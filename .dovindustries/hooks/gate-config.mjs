@@ -3,7 +3,7 @@
  * project's own pin, from the project's own files.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const CONFIG_FILE = "dovindustries.json";
@@ -23,7 +23,7 @@ const INSTALLS = [
   ["package-lock.json", "npm install"],
 ];
 
-/** @typedef {{ version?: string, folder: string, format: string, lint: string, branch: string }} GateSettings */
+/** @typedef {{ folder: string, format: string, lint: string, branch: string }} GateSettings */
 
 /**
  * @param {string} cwd
@@ -89,12 +89,29 @@ export function gateSettings(projectDir) {
   if (!hasProject) return null;
   const config = loaded.config ?? {};
   return {
-    version: stringOption(config, "version"),
     folder: stringOption(config, "workingDirectory") ?? ".",
     format: stringOption(config, "format") ?? "format:check",
     lint: stringOption(config, "lint") ?? "lint",
     branch: stringOption(config, "branch") ?? defaultBranch(projectDir),
   };
+}
+
+/**
+ * A folder just below the root that holds a project, such as an app in
+ * `frontend/`, for a root that has none of its own; null when there is none.
+ *
+ * @param {string} projectDir
+ * @returns {string | null}
+ */
+export function nestedProject(projectDir) {
+  const markers = ["package.json", ...PYTHON_MARKERS];
+  const folders = readdirSync(projectDir, { withFileTypes: true }).filter(
+    (entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules",
+  );
+  const found = folders.find(({ name }) =>
+    markers.some((marker) => existsSync(join(projectDir, name, marker))),
+  );
+  return found?.name ?? null;
 }
 
 /** @param {string} appDir */
@@ -137,18 +154,14 @@ function pinFromLockfile(dir) {
 }
 
 /**
- * The pinned standards version: from `dovindustries.json` when it names one,
- * else from an exact dependency or version tag in `package.json`, or
- * `package-lock.json`.
+ * The pinned standards version: an exact dependency or version tag in
+ * `package.json`, else the version in `package-lock.json`.
  *
- * @param {string | undefined} version
  * @param {string} projectDir
  * @param {string} [appDir]
  * @returns {string | null}
  */
-export function pinnedVersion(version, projectDir, appDir = projectDir) {
-  const explicit = version?.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
-  if (explicit) return explicit;
+export function pinnedVersion(projectDir, appDir = projectDir) {
   const dirs = [...new Set([projectDir, appDir])];
   return dirs.map(pinFromManifest).find(Boolean) ?? dirs.map(pinFromLockfile).find(Boolean) ?? null;
 }
@@ -159,20 +172,20 @@ export function pinnedVersion(version, projectDir, appDir = projectDir) {
  * standards' own repository.
  *
  * @param {string} cli
- * @param {string | undefined} version
  * @param {string} projectDir
  */
-export function outdatedInstall(cli, version, projectDir) {
+export function outdatedInstall(cli, projectDir) {
   if (!cli.includes("node_modules")) return null;
   const packageDir = dirname(dirname(cli));
   const appDir = resolve(packageDir, "../../..");
   const where = relative(projectDir, appDir) || "the project root";
-  const pinned = pinnedVersion(version, projectDir, appDir);
+  const pinned = pinnedVersion(projectDir, appDir);
   if (!pinned) {
     return (
-      `This clone's ${STANDARDS_PKG} can't be verified: neither ${CONFIG_FILE}, package.json, nor` +
-      ` package-lock.json pins an exact version, so the installed copy can't be proven current.` +
-      ` Pin it, then run \`${installCommand(appDir)}\` in ${where} and push again.\n`
+      `This clone's ${STANDARDS_PKG} can't be verified: neither package.json nor package-lock.json` +
+      ` pins an exact version, so the installed copy can't be proven current.` +
+      ` Name an exact version or a version tag in package.json, then run` +
+      ` \`${installCommand(appDir)}\` in ${where} and push again.\n`
     );
   }
   const installed = installedVersion(packageDir);

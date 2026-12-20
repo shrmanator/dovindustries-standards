@@ -173,6 +173,15 @@ describe("setup, Python", () => {
     assert.doesNotMatch(setup(project).stdout, /Pin the tools/);
   });
 
+  test("says how to install the Python tools where the gate's Python lacks them", () => {
+    const venv = join(tempDir(), "empty-venv");
+    const run = runScript(CLI, ["setup", newPythonApp(), "--no-install"], {
+      env: { VIRTUAL_ENV: venv },
+    });
+
+    assert.match(run.stdout, /empty-venv.+ -m pip install -r requirements-dev\.txt/);
+  });
+
   test("reports missing tests and a Ruff config that doesn't extend the shared one", () => {
     const project = tempDir();
     write(project, { "pyproject.toml": "", "ruff.toml": "line-length = 90\n" });

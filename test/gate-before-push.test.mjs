@@ -1,80 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { isPush } from "../hooks/gate-before-push.mjs";
 import { gateSettings } from "../hooks/gate-config.mjs";
-import { git, REPO_ROOT, tempDir, write } from "./helpers.mjs";
-
-const HOOK = join(REPO_ROOT, "hooks/gate-before-push.mjs");
-const CONFIG = "dovindustries.json";
-const CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
-
-// Stands in for the installed standards: logs how it was run, and fails the
-// commands named in the GATE_FAIL file, such as "gate" or "change-size".
-const FAKE_CLI = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
-const [command] = process.argv.slice(2);
-appendFileSync(process.env.GATE_LOG, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + "\\n");
-const failing = existsSync(process.env.GATE_FAIL) ? readFileSync(process.env.GATE_FAIL, "utf8") : "";
-if (failing.split(" ").includes(command)) {
-  console.log(command + ": 2 problems in app/page.tsx");
-  console.log("  3:7  error  Unexpected any  @typescript-eslint/no-explicit-any");
-  process.exit(1);
-}
-`;
-
-// A stand-in that passes slowly: one line, a pause, then another line.
-const SLOW_CLI = `console.log("slow: first");
-const end = Date.now() + 3000;
-while (Date.now() < end);
-console.log("slow: second");
-`;
-
-/** A repository whose app is in frontend/, on a branch one commit past main. */
-function project(version = "v0.6.0") {
-  const dir = tempDir();
-  write(dir, {
-    [CONFIG]: JSON.stringify({
-      ...(version ? { version } : {}),
-      workingDirectory: "frontend",
-      format: "format:changed $BASE",
-      lint: "lint:changed $BASE",
-      branch: "main",
-    }),
-    [`frontend/${CLI}`]: FAKE_CLI,
-    // A real install: the lockfile installs the package, so its version is
-    // readable and matches the project pin unless a test says otherwise.
-    "frontend/node_modules/@dovindustries/standards/package.json": JSON.stringify({
-      version: "0.6.0",
-    }),
-  });
-  git(dir, "init", "-q", "-b", "main");
-  git(dir, "add", "-A");
-  git(dir, "commit", "-qm", "base");
-  git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
-  git(dir, "commit", "-q", "--allow-empty", "-m", "change");
-  return dir;
-}
-
-/** Runs the hook as Claude Code would, for one Bash command. */
-function hook(dir, command, { fail = "", env = {} } = {}) {
-  const log = join(dir, "gate.log");
-  const failFlag = join(dir, "fail");
-  write(dir, { fail });
-  const result = spawnSync("node", [HOOK], {
-    input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
-    encoding: "utf8",
-    env: { ...process.env, CLAUDE_PROJECT_DIR: dir, GATE_LOG: log, GATE_FAIL: failFlag, ...env },
-  });
-  const runs = existsSync(log)
-    ? readFileSync(log, "utf8")
-        .trim()
-        .split("\n")
-        .map((line) => JSON.parse(line))
-    : [];
-  return { ...result, runs };
-}
+import { git, tempDir, write } from "./helpers.mjs";
+import { CLI, CONFIG, FAKE_CLI, HOOK, hook, project, SLOW_CLI } from "./push-fixture.mjs";
 
 describe("gate before push: which commands are pushes", () => {
   test("finds a push anywhere in the command, with or without git options", () => {
@@ -99,9 +31,8 @@ describe("gate before push: which commands are pushes", () => {
 });
 
 describe("gate before push: reading its settings", () => {
-  test("reads the version, folder and scripts from dovindustries.json", () => {
+  test("reads the folder and scripts from dovindustries.json", () => {
     assert.deepEqual(gateSettings(project()), {
-      version: "v0.6.0",
       folder: "frontend",
       format: "format:changed $BASE",
       lint: "lint:changed $BASE",
@@ -196,6 +127,46 @@ describe("gate before push: running the push checks", () => {
   });
 });
 
+describe("gate before push: what the change is measured against", () => {
+  /** @param {string} dir @param {string} ref */
+  const sha = (dir, ref) =>
+    spawnSync("git", ["rev-parse", ref], { cwd: dir, encoding: "utf8" }).stdout.trim();
+  /** Each check's base, and the $BASE the gate's scripts got. @param {string} dir */
+  const bases = (dir) => {
+    const { status, stderr, runs } = hook(dir, "git push");
+    assert.equal(status, 0, stderr);
+    return runs.slice(1).map(({ args }) => (args[0] === "gate" ? args[2].split(" ")[1] : args[2]));
+  };
+
+  test("a branch several commits past main is measured from where it left main", () => {
+    const dir = project();
+    const start = sha(dir, "origin/main");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "second");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "third");
+
+    assert.deepEqual(bases(dir), [start, start, start]);
+  });
+
+  test("without the remote's branch, the last commit is measured, by its id", () => {
+    const dir = project();
+    git(dir, "update-ref", "-d", "refs/remotes/origin/main");
+    const previous = sha(dir, "HEAD~1");
+
+    assert.deepEqual(bases(dir), [previous, previous, previous]);
+  });
+
+  test("a repository's first commit can be pushed: nothing before it is compared", () => {
+    const dir = project();
+    git(dir, "update-ref", "-d", "refs/remotes/origin/main");
+    git(dir, "reset", "-q", "--soft", "HEAD~1");
+    git(dir, "update-ref", "-d", "HEAD");
+    git(dir, "commit", "-qm", "first");
+    const head = sha(dir, "HEAD");
+
+    assert.deepEqual(bases(dir), [head, head, head]);
+  });
+});
+
 describe("gate before push: the large-change escape", () => {
   test("skips only the change-size limit for a commit that gives a reason", () => {
     const dir = project();
@@ -270,6 +241,17 @@ describe("gate before push: where the standards' command comes from", () => {
     assert.equal(result.status, 0);
     assert.match(JSON.parse(result.stdout).systemMessage, /the checks did not run/);
   });
+
+  test("blocks, naming the folder, when the only project is in a subfolder", () => {
+    const dir = tempDir();
+    write(dir, { "frontend/package.json": "{}", "node_modules/x/package.json": "{}" });
+
+    const result = hook(dir, "git push");
+
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /the project in frontend\/ has no checks/);
+    assert.match(result.stderr, /\{"workingDirectory": "frontend"\}/);
+  });
 });
 
 describe("gate before push: refuses an install it cannot verify", () => {
@@ -282,7 +264,7 @@ describe("gate before push: refuses an install it cannot verify", () => {
     const result = hook(dir, "git push");
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /can't be verified: neither dovindustries\.json, package\.json/);
+    assert.match(result.stderr, /can't be verified: neither package\.json nor package-lock\.json/);
     assert.deepEqual(result.runs, [], "nothing ran on an unverifiable install");
   });
 
@@ -315,21 +297,9 @@ describe("never runs the standards from a remote tag", () => {
     const result = hook(dir, "git push", { env: NO_NETWORK });
 
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /lockfile-backed standards CLI is not installed/);
+    assert.match(result.stderr, /the standards aren't installed in this clone/);
     assert.match(result.stderr, /Run `npm install` in the project root, then push again/);
     assert.deepEqual(result.runs, [], "nothing ran without the installed copy");
-  });
-
-  test("uses the package.json pin when dovindustries.json omits version", () => {
-    const dir = project("");
-    write(dir, {
-      "package.json": JSON.stringify({
-        devDependencies: { "@dovindustries/standards": "0.6.0" },
-      }),
-      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.6.0"}',
-    });
-
-    assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
   });
 
   test("uses the package-lock.json version when package.json uses a range", () => {
@@ -347,21 +317,13 @@ describe("never runs the standards from a remote tag", () => {
     assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
   });
 
-  test("still stops on an outdated install when dovindustries.json omits version", () => {
-    const dir = project("");
+  test("ignores a version in dovindustries.json: package.json is the pin", () => {
+    const dir = project();
     write(dir, {
-      "package.json": JSON.stringify({
-        devDependencies: { "@dovindustries/standards": "0.6.0" },
-      }),
-      "frontend/node_modules/@dovindustries/standards/package.json": '{"version":"0.5.1"}',
-      "frontend/yarn.lock": "",
+      [CONFIG]: JSON.stringify({ version: "0.5.1", workingDirectory: "frontend", branch: "main" }),
     });
 
-    const result = hook(dir, "git push", { env: NO_NETWORK });
-
-    assert.equal(result.status, 2);
-    assert.match(result.stderr, /installed v0\.5\.1, but the project pins v0\.6\.0/);
-    assert.deepEqual(result.runs, [], "nothing ran on the outdated copy");
+    assert.equal(hook(dir, "git push", { env: NO_NETWORK }).status, 0);
   });
 });
 

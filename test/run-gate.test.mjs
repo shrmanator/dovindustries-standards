@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { gateCommands, howToStart } from "../scripts/run-gate.mjs";
-import { GATE_FILES, runScript, tempDir, write } from "./helpers.mjs";
+import { gateCommands, howToStart, python } from "../scripts/run-gate.mjs";
+import { GATE_FILES, runScript, tempDir, tempProject, write } from "./helpers.mjs";
 
 const CLI = "scripts/cli.mjs";
 
@@ -205,5 +205,36 @@ describe("starting a command", () => {
       args: ["-m", "pytest"],
       shell: false,
     });
+  });
+});
+
+describe("which Python runs the checks", () => {
+  test("the active virtual environment's, so its pinned tools run", () => {
+    assert.equal(
+      python({ VIRTUAL_ENV: "/work/.venv" }, "linux"),
+      join("/work/.venv", "bin/python"),
+    );
+    assert.equal(
+      python({ VIRTUAL_ENV: "C:\\work\\.venv" }, "win32"),
+      join("C:\\work\\.venv", "Scripts/python.exe"),
+    );
+  });
+
+  test("python3 when none is active", () => {
+    assert.equal(python({}, "win32"), "python3");
+  });
+
+  test("a virtual environment in a folder with spaces still runs the gate", () => {
+    const venv = join(tempDir(), "my venv");
+    const dir = tempProject("pyproject.toml");
+
+    const result = runScript("scripts/cli.mjs", ["gate"], { cwd: dir, env: { VIRTUAL_ENV: venv } });
+
+    // It ran that Python, which isn't there, rather than refusing its path.
+    assert.doesNotMatch(result.stderr, /not a plain word/);
+    assert.ok(
+      result.stderr.includes(`could not run ${python({ VIRTUAL_ENV: venv })}`),
+      result.stderr,
+    );
   });
 });

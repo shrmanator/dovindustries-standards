@@ -15,7 +15,7 @@ they are written in the project's `AGENTS.md`.
 ### Start
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.0 setup
+npx github:shrmanator/dovindustries-standards#v0.16.1 setup
 ```
 
 Sets up any JavaScript, TypeScript or Python project: it writes the rules into
@@ -25,8 +25,11 @@ checks that run on every push.
 To move a project to the newest release later:
 
 ```sh
-npx dovindustries-standards update
+npx --no dovindustries-standards update
 ```
+
+On v0.15.0 or older, which have no `update`, run
+`npx github:shrmanator/dovindustries-standards#v0.16.1 update` once.
 
 [The rules](standards/rules.md) · [Setup guide](docs/setup.md) ·
 [Changelog](CHANGELOG.md)

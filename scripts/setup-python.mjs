@@ -4,9 +4,11 @@
  * The project owns these files, so setup only adds: a pyproject.toml table or
  * a requirements line that is already there is never changed.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { hasPytestConfig, hasRuffConfig, hasTypeCheckerConfig, usesPyright } from "./gate.mjs";
+import { python } from "./run-gate.mjs";
 import { STANDARDS_SOURCE } from "./setup-javascript.mjs";
 import { readIfExists, withNewline } from "./standards.mjs";
 
@@ -15,6 +17,9 @@ const RUFF_CONFIGS = ["ruff.toml", ".ruff.toml", "pyproject.toml"];
 const REQUIREMENT_NAME = /^\s*([A-Za-z0-9._-]+)/;
 
 /** @typedef {import("./setup-javascript.mjs").SetupPlan} SetupPlan */
+
+/** True when the Python the gate runs has Ruff, so its tools are installed. */
+const toolsInstalled = () => spawnSync(python(), ["-m", "ruff", "--version"]).status === 0;
 
 /** @param {string} line */
 const requirementName = (line) => line.match(REQUIREMENT_NAME)?.[1].toLowerCase() ?? "";
@@ -111,6 +116,10 @@ export function planPython(projectDir) {
     ),
     ...(standards.install && { install: standards.install }),
     todo: [
+      toolsInstalled()
+        ? null
+        : `Install the gate's Python tools: ${python()} -m pip install -r requirements-dev.txt` +
+          " (in the project's virtual environment, if it has one).",
       unpinned
         ? "Pin the tools in requirements-dev.txt (ruff==<version>), so every machine agrees."
         : null,

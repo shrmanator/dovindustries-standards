@@ -28,6 +28,7 @@ import {
   git,
   INSTALLED_CLI,
   installCommand,
+  nestedProject,
   outdatedInstall,
   STANDARDS_PKG,
 } from "./gate-config.mjs";
@@ -56,14 +57,19 @@ export function isPush(command) {
 }
 
 /**
- * The commit the branch started from, to compare changes against.
+ * The commit the branch started from, to compare changes against: where it
+ * left the remote's branch, else the commit before HEAD, else HEAD itself in a
+ * repository's first commit, which has nothing before it to compare with.
  *
  * @param {string} projectDir
  * @param {string} branch
  */
 function baseCommit(projectDir, branch) {
   const base = git(projectDir, ["merge-base", "HEAD", `origin/${branch}`]);
-  return base.status === 0 ? base.stdout.trim() : "HEAD~1";
+  if (base.status === 0) return base.stdout.trim();
+  // A commit id, never "HEAD~1": a $BASE script takes plain words only.
+  const previous = git(projectDir, ["rev-parse", "--verify", "--quiet", "HEAD~1"]);
+  return (previous.status === 0 ? previous : git(projectDir, ["rev-parse", "HEAD"])).stdout.trim();
 }
 
 /** @typedef {{ file: string, args: string[] }} Runner */
@@ -173,6 +179,15 @@ function failureReport(name, result) {
  */
 export async function gateBeforePush(projectDir, notice) {
   const settings = gateSettings(projectDir);
+  const nested = settings ? null : nestedProject(projectDir);
+  if (nested) {
+    process.stderr.write(
+      `Push blocked: the project in ${nested}/ has no checks, because the push check looks at the` +
+        ` repository root. Add dovindustries.json at the root with` +
+        ` {"workingDirectory": "${nested}"}, then push again.\n`,
+    );
+    return 2;
+  }
   if (!settings) {
     notice(
       "dovindustries: no package.json, Python config, or dovindustries.json here, so the checks did not run before this push.",
@@ -187,12 +202,12 @@ export async function gateBeforePush(projectDir, notice) {
   const runner = standardsRunner(workDir, projectDir);
   if (!runner) {
     process.stderr.write(
-      "Push blocked: the lockfile-backed standards CLI is not installed here, so the checks cannot run. " +
+      "Push blocked: the standards aren't installed in this clone, so the checks cannot run. " +
         `Run \`${installCommand(projectDir)}\` in the project root, then push again.\n`,
     );
     return 2;
   }
-  const outdated = outdatedInstall(runner.args[0] ?? "", settings.version, projectDir);
+  const outdated = outdatedInstall(runner.args[0] ?? "", projectDir);
   if (outdated) {
     process.stderr.write(`Push blocked: ${outdated}`);
     return 2;

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.16.1
+
+- Every command the standards suggest runs the copy installed in the project
+  (`npx --no dovindustries-standards ...`). The push check's "out of date"
+  message pointed at npm, where 0.16 isn't published, and the documented
+  `npx dovindustries-standards update` would fetch whatever package of that
+  name the npm registry served when none was installed.
+- A mistyped command, such as `updat`, says it is an unknown command, instead
+  of "project folder not found".
+- Projects on v0.15.0 or older have no `update`: the README and setup guide say
+  how to move them once.
+- A repository's first push no longer fails its size checks, and with no
+  remote branch to compare with, `$BASE` scripts get a commit id instead of
+  `HEAD~1`, which the gate refused.
+- A project only in a subfolder no longer passes the push unchecked: the push
+  is blocked until `dovindustries.json` names the folder. `update` installs in
+  that folder.
+- `dovindustries.json` no longer takes `version`. It outranked package.json and
+  `update` never changed it, so after an update every push was blocked. The
+  pin is package.json's.
+- Beside Python, an npm tool such as pyright no longer makes a project
+  JavaScript: that takes a tsconfig.json, a lint, format-check or typecheck
+  script, or a runtime dependency.
+- The Python checks run with the active virtual environment's Python, where
+  one is active. `setup` says how to install the gate's Python tools when they
+  are missing.
+- `update` says which release the project moved from.
+- The license lets dovindustries' own projects install and run the standards.
+
 ## 0.16.0
 
 - `dovindustries-standards update` moves a project to the newest release in

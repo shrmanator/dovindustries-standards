@@ -73,25 +73,25 @@ export const STANDARDS_PACKAGE = STANDARDS_PKG;
 /** Where the releases live: each is a version tag on GitHub, not on npm. */
 export const RELEASES = "shrmanator/dovindustries-standards";
 
+/** Scripts only a JavaScript project's gate has. */
+const JAVASCRIPT_SCRIPTS = ["lint", "format:check", "typecheck"];
+
 /**
  * True when the project is a JavaScript one. A package.json alone makes it
  * one, except beside Python: setup gives a Python-only project a package.json
- * to install the standards, and it may gain a gate script or a tool. There it
- * takes a sign of JavaScript code: a lint or format-check script, or a
- * dependency other than the standards.
+ * to install the standards, and it may gain a gate script or an npm tool such
+ * as pyright. There it takes a sign of JavaScript code: a tsconfig.json, a
+ * lint, format-check or typecheck script, or a runtime dependency.
  *
  * @param {string} projectDir
  */
 export function isJavascriptProject(projectDir) {
   const path = join(projectDir, "package.json");
   if (!existsSync(path)) return false;
-  if (!isPythonProject(projectDir)) return true;
+  if (!isPythonProject(projectDir) || existsSync(join(projectDir, "tsconfig.json"))) return true;
   try {
-    const { scripts, dependencies, devDependencies } = JSON.parse(readFileSync(path, "utf8"));
-    const others = Object.keys({ ...dependencies, ...devDependencies }).filter(
-      (name) => name !== STANDARDS_PACKAGE,
-    );
-    return Boolean(scripts?.lint || scripts?.["format:check"]) || others.length > 0;
+    const { scripts = {}, dependencies = {} } = JSON.parse(readFileSync(path, "utf8"));
+    return JAVASCRIPT_SCRIPTS.some((name) => scripts[name]) || Object.keys(dependencies).length > 0;
   } catch {
     // Still a JavaScript project's, so the gate can say what is wrong with it.
     return true;
