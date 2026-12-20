@@ -8,11 +8,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ESLINT_PLUGINS, RULE_SET } from "./setup-eslint.mjs";
-import { readIfExists, STANDARDS_PACKAGE, version, withNewline } from "./standards.mjs";
+import { readIfExists, RELEASES, STANDARDS_PACKAGE, version, withNewline } from "./standards.mjs";
 
-// The same version as the command running now, from its tag on GitHub: the
-// standards are proprietary and not on npm.
-export const STANDARDS_SOURCE = `github:shrmanator/dovindustries-standards#v${version}`;
+/**
+ * What a package manager installs for a release: its tag on GitHub, since the
+ * standards are proprietary and not on npm.
+ *
+ * @param {string} release Such as "0.15.0".
+ */
+export const standardsSource = (release) => `github:${RELEASES}#v${release}`;
+// The same version as the command running now.
+export const STANDARDS_SOURCE = standardsSource(version);
 const LOCKFILES = [
   ["pnpm-lock.yaml", "pnpm"],
   ["yarn.lock", "yarn"],
@@ -73,6 +79,23 @@ function packageManager(projectDir, declared) {
   const byLockfile = LOCKFILES.find(([file]) => existsSync(join(projectDir, file)));
   const name = byLockfile?.[1] ?? (declared ?? "").split("@")[0];
   return name === "pnpm" || name === "yarn" ? name : "npm";
+}
+
+/**
+ * The command that adds a dev dependency with the project's package manager;
+ * npm when the project has no package.json, as a Python-only one may not.
+ *
+ * @param {string} projectDir
+ * @returns {string[]}
+ */
+export function addDevCommand(projectDir) {
+  let declared;
+  try {
+    declared = JSON.parse(readIfExists(join(projectDir, "package.json")) || "{}").packageManager;
+  } catch {
+    // An unreadable package.json names no package manager; the lockfile may.
+  }
+  return ADD_DEV[packageManager(projectDir, declared)];
 }
 
 /**
@@ -151,7 +174,7 @@ export function planJavascript(projectDir) {
       : null,
     prettierIgnore(projectDir, scripts["format:check"] ?? ""),
   ].filter((change) => change !== null);
-  const addDev = ADD_DEV[packageManager(projectDir, manifest.packageManager)];
+  const addDev = addDevCommand(projectDir);
   const eslint = eslintPlan(projectDir, addDev);
   return {
     changes,

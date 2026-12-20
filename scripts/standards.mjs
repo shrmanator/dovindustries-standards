@@ -76,6 +76,8 @@ export function isPythonProject(projectDir) {
 
 /** The standards' own package name. */
 export const STANDARDS_PACKAGE = "@dovindustries/standards";
+/** Where the releases live: each is a version tag on GitHub, not on npm. */
+export const RELEASES = "shrmanator/dovindustries-standards";
 
 /**
  * True when the project's package.json is a JavaScript project's. Setup gives

@@ -15,12 +15,18 @@ they are written in the project's `AGENTS.md`.
 ### Start
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.15.0 setup
+npx github:shrmanator/dovindustries-standards#v0.16.0 setup
 ```
 
 Sets up any JavaScript, TypeScript or Python project: it writes the rules into
 the project's `AGENTS.md`, which agents read before they start, and adds the
 checks that run on every push.
+
+To move a project to the newest release later:
+
+```sh
+npx dovindustries-standards update
+```
 
 [The rules](standards/rules.md) · [Setup guide](docs/setup.md) ·
 [Changelog](CHANGELOG.md)

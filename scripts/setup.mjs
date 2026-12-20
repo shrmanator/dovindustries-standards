@@ -48,7 +48,7 @@ function plan(projectDir) {
  * @param {string} projectDir
  * @returns {Promise<{ done?: string, todo?: string }>}
  */
-async function install(command, projectDir) {
+export async function install(command, projectDir) {
   const tools = command.slice(command.indexOf("-D") + 1).join(", ");
   const result = await withSpinner(`Installing ${tools}`, () => runQuietly(command, projectDir));
   if (result.status === 0) return { done: `Installed ${tools}` };
@@ -86,19 +86,29 @@ function report({ changes, todo: planned }, steps) {
  */
 function refuseUncommitted(projectDir, result) {
   const installs = result.install || result.eslint ? INSTALL_FILES : [];
-  const paths = [...result.changes.map(({ path }) => path), ...installs];
-  if (!paths.length) return;
+  const problem = uncommitted(projectDir, [...result.changes.map(({ path }) => path), ...installs]);
+  if (problem) fail(`setup changed nothing: ${problem}`);
+}
+
+/**
+ * Why a command that changes `paths` must not run: some have edits git has
+ * not committed, which git could not undo apart from the command's. null when
+ * none do, or outside a git repository, where there is nothing to check.
+ *
+ * @param {string} projectDir
+ * @param {string[]} paths
+ * @returns {string | null}
+ */
+export function uncommitted(projectDir, paths) {
+  if (!paths.length) return null;
   const status = spawnSync("git", ["status", "--porcelain", "--", ...paths], {
     cwd: projectDir,
     encoding: "utf8",
   });
   const dirty = status.status === 0 ? status.stdout.split("\n").filter(Boolean) : [];
-  if (dirty.length) {
-    const files = dirty.map((line) => line.slice(3)).join(", ");
-    fail(
-      `setup changed nothing: ${files} ${dirty.length > 1 ? "have" : "has"} changes git has not committed. Commit or stash them first, so git can undo whatever setup changes.`,
-    );
-  }
+  if (!dirty.length) return null;
+  const files = dirty.map((line) => line.slice(3)).join(", ");
+  return `${files} ${dirty.length > 1 ? "have" : "has"} changes git has not committed. Commit or stash them first, so git can undo what this changes.`;
 }
 
 /**

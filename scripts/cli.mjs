@@ -5,6 +5,7 @@ import { runFileSize } from "./file-size.mjs";
 import { runGate } from "./run-gate.mjs";
 import { runSetup } from "./setup.mjs";
 import { runSync } from "./sync.mjs";
+import { runUpdate } from "./update.mjs";
 
 const CHECKS = new Map([
   ["change-size", runChangeSize],
@@ -21,6 +22,8 @@ if (runCheck) {
   process.exitCode = status;
 } else if (command === "setup") {
   await runSetup(rest);
+} else if (command === "update") {
+  await runUpdate(rest);
 } else {
   runSync(process.argv.slice(2));
 }

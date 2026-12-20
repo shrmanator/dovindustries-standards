@@ -42,6 +42,7 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   --help    Show this message.
 
   setup     Sync, then add what the project's gate is missing.
+  update    Install the newest release from GitHub, then sync from it.
 
   Run setup, gate, change-size or file-size with --help for details.
 `;

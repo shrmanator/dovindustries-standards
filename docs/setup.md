@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.15.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.16.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -40,6 +40,20 @@ nothing, so it is safe on an existing project too.
 `setup` stops before changing a file that has edits git has not committed, so
 `git restore` and `git clean` can always undo it.
 
+## Updating
+
+From the project root:
+
+```sh
+npx dovindustries-standards update
+```
+
+It finds the newest release on GitHub, installs it with the project's package
+manager, pinned to that release's tag, then refreshes the rules, checklists
+and hooks from it. The lockfile records the exact commit installed. It changes
+nothing while `package.json` or the lockfile has changes git has not
+committed.
+
 ## An existing project, by hand
 
 ### 1. Add the rules and checklists
@@ -47,7 +61,7 @@ nothing, so it is safe on an existing project too.
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.15.0
+npx github:shrmanator/dovindustries-standards#v0.16.0
 ```
 
 This puts:
@@ -87,7 +101,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.15.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.16.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -197,7 +211,7 @@ On every push, the hook runs in order:
   lines of code. Ruff has no rule for file length.
 - `gate`: the project's format check, type check, lint and tests. It refuses
   to run while one is missing, and every check runs even after one fails. Run
-  it on its own too: `npx github:shrmanator/dovindustries-standards#v0.15.0 gate`.
+  it on its own too: `npx github:shrmanator/dovindustries-standards#v0.16.0 gate`.
 
 With the app at the repository root and standard `format:check` and `lint`
 scripts, no extra file is needed. To put the app in a subfolder or override the

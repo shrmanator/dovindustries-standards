@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { newestRelease, updateTo } from "../scripts/update.mjs";
+import { fakeCommand, git, tempDir, write } from "./helpers.mjs";
+
+const SHA = "a".repeat(40);
+const read = (dir, path) => readFileSync(join(dir, path), "utf8");
+
+/**
+ * A package manager that records what it was asked to install, then puts a
+ * standards command in node_modules that records what it was asked to sync.
+ *
+ * @param {string} name
+ * @param {number} exitCode
+ */
+const fakeInstaller = (name, exitCode = 0) =>
+  fakeCommand(
+    name,
+    `import { mkdirSync, writeFileSync } from "node:fs";
+writeFileSync("installed-with.txt", process.argv.slice(2).join(" "));
+if (${exitCode}) { console.error("ERR_FETCH no such tag"); process.exit(${exitCode}); }
+mkdirSync("node_modules/@dovindustries/standards/scripts", { recursive: true });
+writeFileSync(
+  "node_modules/@dovindustries/standards/scripts/cli.mjs",
+  'import { writeFileSync } from "node:fs";\\nwriteFileSync("synced-with.txt", process.argv.slice(2).join(" "));\\n',
+);
+`,
+  );
+
+/**
+ * Runs `run` with `env`'s PATH in front, as the commands update starts see it.
+ *
+ * @template T
+ * @param {Record<string, string>} env
+ * @param {() => Promise<T>} run
+ */
+async function withPath(env, run) {
+  const [key, value] = Object.entries(env)[0];
+  const before = process.env[key];
+  process.env[key] = value;
+  try {
+    return await run();
+  } finally {
+    process.env[key] = before;
+  }
+}
+
+describe("update", () => {
+  test("picks the newest version tag by number, and ignores other tags", () => {
+    const listed = ["v0.9.2", "v0.15.0", "v0.14.1", "latest", "v1.0.0-beta"]
+      .map((tag) => `${SHA}\trefs/tags/${tag}`)
+      .join("\n");
+
+    assert.equal(newestRelease(`${listed}\n`), "0.15.0");
+    assert.equal(newestRelease(""), null);
+  });
+
+  test("installs the release with the project's package manager, then syncs from the new copy", async () => {
+    const project = tempDir();
+    write(project, { "package.json": "{}\n", "pnpm-lock.yaml": "" });
+
+    const result = await withPath(fakeInstaller("pnpm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 0, result.message);
+    assert.equal(
+      read(project, "installed-with.txt"),
+      "add -D github:shrmanator/dovindustries-standards#v9.9.9",
+    );
+    assert.equal(read(project, "synced-with.txt"), project);
+  });
+
+  test("a project with no package.json installs with npm", async () => {
+    const project = tempDir();
+    write(project, { "pyproject.toml": "" });
+
+    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 0, result.message);
+    assert.equal(
+      read(project, "installed-with.txt"),
+      "install -D github:shrmanator/dovindustries-standards#v9.9.9",
+    );
+  });
+
+  test("stops before syncing when the install fails, and says why", async () => {
+    const project = tempDir();
+    write(project, { "package.json": "{}\n" });
+
+    const result = await withPath(fakeInstaller("npm", 1), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 1);
+    assert.match(result.message, /ERR_FETCH no such tag/);
+    assert.throws(() => read(project, "synced-with.txt"));
+  });
+
+  test("changes nothing while package.json has changes git has not committed", async () => {
+    const project = tempDir();
+    write(project, { "package.json": "{}\n" });
+    git(project, "init", "-q");
+    git(project, "add", "-A");
+    git(project, "commit", "-qm", "start");
+    write(project, { "package.json": '{ "name": "edited" }\n' });
+
+    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 1);
+    assert.match(result.message, /package\.json/);
+    assert.throws(() => read(project, "installed-with.txt"));
+  });
+});

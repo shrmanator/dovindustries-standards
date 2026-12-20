@@ -1,0 +1,96 @@
+/**
+ * `update`: moves a project to the newest release of the standards. It reads
+ * the newest version tag from GitHub, installs that release with the
+ * project's package manager, then syncs with the copy it just installed, so
+ * the rules, checklists and hooks are the new release's, not this one's.
+ */
+import { spawnSync } from "node:child_process";
+import { join, resolve } from "node:path";
+import { lastLines } from "./run-quietly.mjs";
+import { INSTALL_FILES } from "./setup-eslint.mjs";
+import { addDevCommand, standardsSource } from "./setup-javascript.mjs";
+import { install, uncommitted } from "./setup.mjs";
+import { RELEASES } from "./standards.mjs";
+import { assertProject, fail } from "./sync.mjs";
+
+export const USAGE = `Usage: dovindustries-standards update [project-dir]
+
+  Installs the newest release of the standards from GitHub with the project's
+  package manager, then refreshes the project's rules, checklists and hooks
+  from it. It changes nothing while package.json or the lockfile has changes
+  git has not committed.
+`;
+
+const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
+const RELEASE_TAG = /\trefs\/tags\/v(\d+)\.(\d+)\.(\d+)$/;
+
+/**
+ * The newest release version in `git ls-remote --tags` output, such as
+ * "0.15.0"; null when it lists none. Tags other than vX.Y.Z don't count.
+ *
+ * @param {string} listed
+ * @returns {string | null}
+ */
+export function newestRelease(listed) {
+  const versions = listed
+    .split(/\r?\n/)
+    .map((line) => line.match(RELEASE_TAG)?.slice(1).map(Number))
+    .filter((parts) => parts !== undefined);
+  const newer = (/** @type {number[]} */ a, /** @type {number[]} */ b) =>
+    a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  return versions.sort(newer).at(-1)?.join(".") ?? null;
+}
+
+/**
+ * Installs `release` in the project, then syncs from the installed copy.
+ *
+ * @param {string} release Such as "0.15.0".
+ * @param {string} projectDir
+ * @returns {Promise<{ status: number, message: string }>}
+ */
+export async function updateTo(release, projectDir) {
+  const problem = uncommitted(projectDir, INSTALL_FILES);
+  if (problem) return { status: 1, message: `update changed nothing: ${problem}` };
+  const installed = await install(
+    [...addDevCommand(projectDir), standardsSource(release)],
+    projectDir,
+  );
+  if (installed.todo) return { status: 1, message: installed.todo };
+  const synced = spawnSync(process.execPath, [join(projectDir, INSTALLED_CLI), projectDir], {
+    cwd: projectDir,
+    stdio: "inherit",
+  });
+  return synced.status === 0
+    ? { status: 0, message: `The project is on v${release}, the newest release.` }
+    : { status: 1, message: `installed v${release}, but syncing its files failed` };
+}
+
+/**
+ * Reads the newest release from GitHub, then updates the project to it.
+ *
+ * @param {string[]} args
+ */
+export async function runUpdate(args) {
+  if (args.includes("--help")) {
+    process.stdout.write(USAGE);
+    return;
+  }
+  if (args.some((arg) => arg.startsWith("-")) || args.length > 1)
+    fail(`expected one project folder\n\n${USAGE}`);
+  const projectDir = resolve(args[0] ?? process.cwd());
+  assertProject(projectDir);
+  const listed = spawnSync(
+    "git",
+    ["ls-remote", "--tags", "--refs", `https://github.com/${RELEASES}.git`],
+    {
+      encoding: "utf8",
+    },
+  );
+  if (listed.status !== 0)
+    fail(`could not read the releases from GitHub: ${lastLines(listed.stderr ?? "")}`);
+  const release = newestRelease(listed.stdout);
+  if (!release) fail("found no releases on GitHub");
+  const { status, message } = await updateTo(release, projectDir);
+  (status === 0 ? process.stdout : process.stderr).write(`${message}\n`);
+  process.exitCode = status;
+}

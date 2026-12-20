@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- `dovindustries-standards update` moves a project to the newest release in
+  one command: it finds the newest version tag on GitHub, installs it with the
+  project's package manager, and refreshes the rules, checklists and hooks
+  from the new copy.
+
 ## 0.15.0
 
 - The rules no longer set a reply format for agents.
