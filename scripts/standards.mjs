@@ -10,15 +10,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PYTHON_MARKERS, STANDARDS_PKG } from "../hooks/gate-config.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const PYTHON_MARKERS = [
-  "pyproject.toml",
-  "ruff.toml",
-  ".ruff.toml",
-  "requirements.txt",
-  "setup.py",
-];
 
 /** Where the shared files go in a project. */
 export const SHARED_DIR = ".dovindustries";
@@ -75,24 +69,29 @@ export function isPythonProject(projectDir) {
 }
 
 /** The standards' own package name. */
-export const STANDARDS_PACKAGE = "@dovindustries/standards";
+export const STANDARDS_PACKAGE = STANDARDS_PKG;
 /** Where the releases live: each is a version tag on GitHub, not on npm. */
 export const RELEASES = "shrmanator/dovindustries-standards";
 
 /**
- * True when the project's package.json is a JavaScript project's. Setup gives
- * a Python-only project one that only installs the standards; that one leaves
- * the project's gate its Python gate.
+ * True when the project is a JavaScript one. A package.json alone makes it
+ * one, except beside Python: setup gives a Python-only project a package.json
+ * to install the standards, and it may gain a gate script or a tool. There it
+ * takes a sign of JavaScript code: a lint or format-check script, or a
+ * dependency other than the standards.
  *
  * @param {string} projectDir
  */
 export function isJavascriptProject(projectDir) {
   const path = join(projectDir, "package.json");
   if (!existsSync(path)) return false;
+  if (!isPythonProject(projectDir)) return true;
   try {
     const { scripts, dependencies, devDependencies } = JSON.parse(readFileSync(path, "utf8"));
-    const names = Object.keys({ ...dependencies, ...devDependencies });
-    return scripts !== undefined || names.length !== 1 || names[0] !== STANDARDS_PACKAGE;
+    const others = Object.keys({ ...dependencies, ...devDependencies }).filter(
+      (name) => name !== STANDARDS_PACKAGE,
+    );
+    return Boolean(scripts?.lint || scripts?.["format:check"]) || others.length > 0;
   } catch {
     // Still a JavaScript project's, so the gate can say what is wrong with it.
     return true;

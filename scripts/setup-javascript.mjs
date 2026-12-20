@@ -174,7 +174,7 @@ export function planJavascript(projectDir) {
       : null,
     prettierIgnore(projectDir, scripts["format:check"] ?? ""),
   ].filter((change) => change !== null);
-  const addDev = addDevCommand(projectDir);
+  const addDev = ADD_DEV[packageManager(projectDir, manifest.packageManager)];
   const eslint = eslintPlan(projectDir, addDev);
   return {
     changes,

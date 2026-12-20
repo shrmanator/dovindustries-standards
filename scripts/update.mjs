@@ -11,6 +11,7 @@ import { INSTALL_FILES } from "./setup-eslint.mjs";
 import { addDevCommand, standardsSource } from "./setup-javascript.mjs";
 import { install, uncommitted } from "./setup.mjs";
 import { RELEASES } from "./standards.mjs";
+import { INSTALLED_CLI } from "../hooks/gate-config.mjs";
 import { assertProject, fail } from "./sync.mjs";
 
 export const USAGE = `Usage: dovindustries-standards update [project-dir]
@@ -21,7 +22,6 @@ export const USAGE = `Usage: dovindustries-standards update [project-dir]
   git has not committed.
 `;
 
-const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
 const RELEASE_TAG = /\trefs\/tags\/v(\d+)\.(\d+)\.(\d+)$/;
 
 /**

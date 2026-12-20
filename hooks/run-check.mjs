@@ -19,15 +19,21 @@ const tag = (name, start) => `[gate:${name} +${((Date.now() - start) / 1000).toF
  * The environment for a check: this one without the variables that name a
  * repository, which git sets for its hooks. A check that kept them would run
  * every git command against the repository being pushed, even one a test runs
- * in a temporary folder. Git itself lists them.
+ * in a temporary folder. Git itself lists them; worked out once per run.
  *
  * @returns {NodeJS.ProcessEnv}
  */
 function checkEnvironment() {
-  const listed = spawnSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" });
-  const names = new Set(listed.status === 0 ? listed.stdout.split(/\r?\n/) : []);
-  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !names.has(name)));
+  if (!checkEnv) {
+    const listed = spawnSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" });
+    const names = new Set(listed.status === 0 ? listed.stdout.split(/\r?\n/) : []);
+    checkEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !names.has(name)));
+  }
+  return checkEnv;
 }
+
+/** @type {NodeJS.ProcessEnv | undefined} */
+let checkEnv;
 
 /** Pids of the checks currently running, so a killed hook can take them with it. */
 const active = new Set();

@@ -476,7 +476,7 @@ Closes #123
 
 - [ ] **Descriptive title** — Same format as commits
 - [ ] **Summary explains context** — Why, not just what
-- [ ] **Small and focused** — < 400 lines ideal, < 1000 max (CI enforces the max; removed lines count a quarter)
+- [ ] **Small and focused** — < 400 lines ideal, < 1000 max (the push check enforces the max; removed lines count a quarter)
 - [ ] **Self-reviewed first** — Don't waste reviewer time
 - [ ] **Tests included** — Don't merge untested code
 - [ ] **Screenshots for UI** — Show what changed

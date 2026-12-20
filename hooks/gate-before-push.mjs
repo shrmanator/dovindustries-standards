@@ -19,15 +19,20 @@
  *
  * Exit code 2 blocks the push, with the end of the gate's output on stderr.
  */
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fixHints } from "./fix-hints.mjs";
-import { gateSettings, installCommand, outdatedInstall } from "./gate-config.mjs";
+import {
+  gateSettings,
+  git,
+  INSTALLED_CLI,
+  installCommand,
+  outdatedInstall,
+  STANDARDS_PKG,
+} from "./gate-config.mjs";
 import { runCheck } from "./run-check.mjs";
 
-const INSTALLED_CLI = "node_modules/@dovindustries/standards/scripts/cli.mjs";
 const OUTPUT_LINES = 80;
 
 /** @typedef {import("./gate-config.mjs").GateSettings} GateSettings */
@@ -49,12 +54,6 @@ export function isPush(command) {
     return words[i] === "push";
   });
 }
-
-/**
- * @param {string} cwd
- * @param {string[]} args
- */
-const git = (cwd, args) => spawnSync("git", args, { cwd, encoding: "utf8" });
 
 /**
  * The commit the branch started from, to compare changes against.
@@ -80,7 +79,7 @@ function baseCommit(projectDir, branch) {
 function ownCli(projectDir) {
   try {
     const { name } = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8"));
-    return name === "@dovindustries/standards" ? join(projectDir, "scripts/cli.mjs") : null;
+    return name === STANDARDS_PKG ? join(projectDir, "scripts/cli.mjs") : null;
   } catch {
     return null;
   }

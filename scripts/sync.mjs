@@ -3,7 +3,7 @@
  * current.
  *
  * Files are copied into the repo, rather than installed per machine, so every
- * agent, every session and CI read the same version from the checkout.
+ * agent and every session read the same version from the checkout.
  */
 import {
   copyFileSync,

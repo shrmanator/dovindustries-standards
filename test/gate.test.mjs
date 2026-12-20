@@ -100,3 +100,26 @@ describe("sync and --check leave the gate to the gate command", () => {
     assert.equal(runScript("scripts/cli.mjs", ["--check", project]).status, 0);
   });
 });
+
+describe("a package.json beside Python", () => {
+  test("counts as JavaScript only with signs of JavaScript code", () => {
+    const python = { "pyproject.toml": "[project]\n" };
+    const standards = { "@dovindustries/standards": "github:x/y#v1.0.0" };
+    const withPackage = (manifest) =>
+      problemsWith({ ...python, "package.json": JSON.stringify(manifest) });
+
+    const gateScript = { scripts: { gate: "dovindustries-standards gate" } };
+    assert.doesNotMatch(
+      withPackage({ ...gateScript, devDependencies: standards }),
+      /package\.json/,
+    );
+    assert.match(
+      withPackage({ scripts: { lint: "eslint ." }, devDependencies: standards }),
+      /package\.json/,
+    );
+    assert.match(
+      withPackage({ devDependencies: { ...standards, react: "1.0.0" } }),
+      /package\.json/,
+    );
+  });
+});

@@ -145,11 +145,11 @@ function cleanEnv() {
   );
 }
 
-/** @param {string} dir @param {string[]} args */
-function runGateHook(dir, args = ["--git"]) {
+/** Runs the push hook as git's pre-push hook would. @param {string} dir */
+function runGateHook(dir) {
   return spawnSync(
     process.execPath,
-    [join(dir, ".dovindustries/hooks/gate-before-push.mjs"), ...args],
+    [join(dir, ".dovindustries/hooks/gate-before-push.mjs"), "--git"],
     {
       cwd: dir,
       encoding: "utf8",
@@ -163,7 +163,6 @@ describe("end-to-end consumer package flow", () => {
     const dir = setupConsumerRepo();
     assert.ok(existsSync(join(dir, "AGENTS.md")));
     assert.ok(existsSync(join(dir, ".git/hooks/pre-push")));
-    assert.ok(!existsSync(join(dir, ".github/workflows/dovindustries.yml")));
 
     write(dir, {
       "src/greet.ts":

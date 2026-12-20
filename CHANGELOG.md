@@ -6,6 +6,9 @@
   one command: it finds the newest version tag on GitHub, installs it with the
   project's package manager, and refreshes the rules, checklists and hooks
   from the new copy.
+- Beside Python, a package.json makes a project JavaScript too only with a
+  lint or format-check script, or a dependency other than the standards. A
+  Python-only project that adds a `gate` script keeps its Python gate.
 
 ## 0.15.0
 

@@ -68,16 +68,15 @@ function ruffProblem(projectDir) {
  * npm makes one that holds only them, and git is told to ignore the install.
  *
  * @param {string} projectDir
- * @returns {SetupPlan}
+ * @returns {{ changes: import("./setup-javascript.mjs").FileChange[], install?: string[] }}
  */
 function standardsInstall(projectDir) {
-  if (existsSync(join(projectDir, "package.json"))) return { changes: [], todo: [] };
+  if (existsSync(join(projectDir, "package.json"))) return { changes: [] };
   const gitignore = readIfExists(join(projectDir, ".gitignore"));
   const ignored = /^\/?node_modules\/?$/m.test(gitignore);
   const text = `${withNewline(gitignore)}node_modules/\n`;
   return {
     changes: ignored ? [] : [{ path: ".gitignore", text, summary: "added node_modules/" }],
-    todo: [],
     install: ["npm", "install", "-D", STANDARDS_SOURCE],
   };
 }

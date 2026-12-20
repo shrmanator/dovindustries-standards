@@ -1,20 +1,22 @@
 /**
  * Reads gate settings and verifies the installed standards version against the
- * project's own pin, without requiring any CI workflow file.
+ * project's own pin, from the project's own files.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const CONFIG_FILE = "dovindustries.json";
-const PYTHON_MARKERS = [
+export const PYTHON_MARKERS = [
   "pyproject.toml",
   "ruff.toml",
   ".ruff.toml",
   "requirements.txt",
   "setup.py",
 ];
-const STANDARDS_PKG = "@dovindustries/standards";
+export const STANDARDS_PKG = "@dovindustries/standards";
+/** Where a project's installed copy of the standards puts its command. */
+export const INSTALLED_CLI = `node_modules/${STANDARDS_PKG}/scripts/cli.mjs`;
 const INSTALLS = [
   ["pnpm-lock.yaml", "pnpm install"],
   ["yarn.lock", "yarn install"],
@@ -27,7 +29,7 @@ const INSTALLS = [
  * @param {string} cwd
  * @param {string[]} args
  */
-const git = (cwd, args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+export const git = (cwd, args) => spawnSync("git", args, { cwd, encoding: "utf8" });
 
 /**
  * The remote's default branch name, or "main" when none is set.
@@ -50,7 +52,7 @@ function defaultBranch(projectDir) {
  * Reads optional `dovindustries.json`, or `{ error }` when present but invalid.
  *
  * @param {string} projectDir
- * @returns {{ config: Record<string, unknown> | null, error?: undefined } | { error: string }}
+ * @returns {{ config: Record<string, unknown> | null } | { error: string }}
  */
 function readProjectConfig(projectDir) {
   const path = join(projectDir, CONFIG_FILE);
@@ -79,7 +81,7 @@ const stringOption = (config, key) =>
  */
 export function gateSettings(projectDir) {
   const loaded = readProjectConfig(projectDir);
-  if (loaded.error !== undefined) return { error: loaded.error };
+  if ("error" in loaded) return loaded;
   const hasProject =
     loaded.config !== null ||
     existsSync(join(projectDir, "package.json")) ||
@@ -147,7 +149,7 @@ function pinFromLockfile(dir) {
 export function pinnedVersion(version, projectDir, appDir = projectDir) {
   const explicit = version?.match(/^v?(\d+\.\d+\.\d+)$/)?.[1];
   if (explicit) return explicit;
-  const dirs = appDir === projectDir ? [projectDir] : [projectDir, appDir];
+  const dirs = [...new Set([projectDir, appDir])];
   return dirs.map(pinFromManifest).find(Boolean) ?? dirs.map(pinFromLockfile).find(Boolean) ?? null;
 }
 
