@@ -171,6 +171,39 @@ function failureReport(name, result) {
 }
 
 /**
+ * What the push checks need, or why they can't run: a reason that blocks the
+ * push, or null for a folder with no project to check.
+ *
+ * @param {string} projectDir
+ * @returns {{ settings: GateSettings, workDir: string, runner: Runner } | { blocked: string } | null}
+ */
+function readiness(projectDir) {
+  const settings = gateSettings(projectDir);
+  const nested = settings ? null : nestedProject(projectDir);
+  if (nested) {
+    return {
+      blocked:
+        `the project in ${nested}/ has no checks, because the push check looks at the` +
+        ` repository root. Add dovindustries.json at the root with` +
+        ` {"workingDirectory": "${nested}"}, then push again.\n`,
+    };
+  }
+  if (!settings) return null;
+  if ("error" in settings) return { blocked: `${settings.error}\n` };
+  const workDir = resolve(projectDir, settings.folder);
+  const runner = standardsRunner(workDir, projectDir);
+  if (!runner) {
+    return {
+      blocked:
+        "the standards aren't installed in this clone, so the checks cannot run. " +
+        `Run \`${installCommand(projectDir)}\` in the project root, then push again.\n`,
+    };
+  }
+  const outdated = outdatedInstall(runner.args[0] ?? "", projectDir);
+  return outdated ? { blocked: outdated } : { settings, workDir, runner };
+}
+
+/**
  * Runs every standards check before a push; returns the exit code for the hook.
  * Every check runs even after one fails, so one push shows all there is to fix.
  *
@@ -178,40 +211,18 @@ function failureReport(name, result) {
  * @param {Notice} notice
  */
 export async function gateBeforePush(projectDir, notice) {
-  const settings = gateSettings(projectDir);
-  const nested = settings ? null : nestedProject(projectDir);
-  if (nested) {
-    process.stderr.write(
-      `Push blocked: the project in ${nested}/ has no checks, because the push check looks at the` +
-        ` repository root. Add dovindustries.json at the root with` +
-        ` {"workingDirectory": "${nested}"}, then push again.\n`,
-    );
-    return 2;
-  }
-  if (!settings) {
+  const ready = readiness(projectDir);
+  if (!ready) {
     notice(
       "dovindustries: no package.json, Python config, or dovindustries.json here, so the checks did not run before this push.",
     );
     return 0;
   }
-  if ("error" in settings) {
-    process.stderr.write(`Push blocked: ${settings.error}\n`);
+  if ("blocked" in ready) {
+    process.stderr.write(`Push blocked: ${ready.blocked}`);
     return 2;
   }
-  const workDir = resolve(projectDir, settings.folder);
-  const runner = standardsRunner(workDir, projectDir);
-  if (!runner) {
-    process.stderr.write(
-      "Push blocked: the standards aren't installed in this clone, so the checks cannot run. " +
-        `Run \`${installCommand(projectDir)}\` in the project root, then push again.\n`,
-    );
-    return 2;
-  }
-  const outdated = outdatedInstall(runner.args[0] ?? "", projectDir);
-  if (outdated) {
-    process.stderr.write(`Push blocked: ${outdated}`);
-    return 2;
-  }
+  const { settings, workDir, runner } = ready;
   const base = baseCommit(projectDir, settings.branch);
   const reason = largeChangeReason(projectDir, base);
   if (reason) notice(`dovindustries: change size not checked. Large-change: ${reason}`);
