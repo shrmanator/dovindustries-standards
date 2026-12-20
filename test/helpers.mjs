@@ -8,6 +8,11 @@ import { fileURLToPath } from "node:url";
 
 export const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
+// Run from a Claude Code hook, the tests inherit the session's project folder,
+// which would point the hooks under test at that project instead of theirs.
+// A test that needs it sets its own.
+delete process.env.CLAUDE_PROJECT_DIR;
+
 const created = [];
 after(() => created.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
