@@ -283,10 +283,16 @@ function readToolCall(fallbackDir) {
   }
 }
 
-/** The repository's top folder for `dir`, or `dir` outside one. @param {string} dir */
+/**
+ * The top folder of the repository `dir` is in; null when it isn't in one,
+ * or doesn't exist.
+ *
+ * @param {string} dir
+ */
 function repositoryRoot(dir) {
+  if (!existsSync(dir)) return null;
   const top = git(dir, ["rev-parse", "--show-toplevel"]);
-  return top.status === 0 ? resolve(top.stdout.trim()) : dir;
+  return top.status === 0 ? resolve(top.stdout.trim()) : null;
 }
 
 /** The current branch's commit on its remote, if it has one. @param {string} dir */
@@ -318,7 +324,9 @@ async function claudeHook(sessionDir) {
   const { command, cwd } = readToolCall(sessionDir);
   const folder = pushFolder(command, cwd);
   if (!folder) return 0;
-  const projectDir = repositoryRoot(folder);
+  // A folder that is no repository can't be what pushes: check the one the
+  // command starts in, rather than let the push through unchecked.
+  const projectDir = repositoryRoot(folder) ?? repositoryRoot(cwd) ?? sessionDir;
   const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
   if (gitHookRunsGate(projectDir) && !skipsGitHook) return 0;
   const status = await gateBeforePush(projectDir, claudeNotice, upstreamCommit(projectDir));

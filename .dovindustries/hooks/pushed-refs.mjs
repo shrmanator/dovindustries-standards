@@ -40,9 +40,10 @@ export function parsePushedRefs(text) {
  * @returns {{ skip: string } | { blocked: string } | { pushedBefore: string | null }}
  */
 export function pushPlan(refs, head) {
-  // A tag names a commit already made; the branches carry the new work.
+  // A tag names a commit already made; the branches carry the new work. What
+  // it lands as on the remote decides, so a tag pushed onto a branch counts.
   const sent = refs.filter(
-    ({ localRef, localSha }) => !localRef.startsWith("refs/tags/") && !NO_COMMIT.test(localSha),
+    ({ remoteRef, localSha }) => !remoteRef.startsWith("refs/tags/") && !NO_COMMIT.test(localSha),
   );
   if (!refs.length) return { skip: "dovindustries: nothing to push, so nothing to check." };
   if (!sent.length) {

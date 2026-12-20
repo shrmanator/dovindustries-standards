@@ -8,6 +8,14 @@ import { resolve } from "node:path";
 const unquote = (word) => word.replace(/^(["'])(.*)\1$/, "$2");
 
 /**
+ * A folder the shell works out itself, such as `$DIR`, `~` or `cd -`, which
+ * this can't follow.
+ *
+ * @param {string} word
+ */
+const unknowable = (word) => /[$`~*?]/.test(word) || word === "-";
+
+/**
  * The words of one part of the command, after any `FOO=bar` assignments.
  *
  * @param {string} part
@@ -29,7 +37,8 @@ function gitPart(args, dir) {
   let at = dir;
   let i = 0;
   while (args[i]?.startsWith("-")) {
-    if (args[i] === "-C") at = resolve(at, unquote(args[i + 1] ?? ""));
+    const next = args[i + 1] ?? "";
+    if (args[i] === "-C") at = unknowable(next) ? dir : resolve(at, unquote(next));
     i += ["-C", "-c"].includes(args[i]) ? 2 : 1;
   }
   return { at, push: args[i] === "push" };
@@ -47,7 +56,9 @@ export function pushFolder(command, startDir) {
   let dir = startDir;
   for (const part of command.split(/[;&|\n()]+/)) {
     const [program, ...args] = words(part);
-    if (program === "cd" && args[0]) dir = resolve(dir, unquote(args[0]));
+    // A folder it can't follow: the start folder, rather than a guess.
+    if (["cd", "pushd"].includes(program) && args[0])
+      dir = unknowable(args[0]) ? startDir : resolve(dir, unquote(args[0]));
     if (program !== "git") continue;
     const { at, push } = gitPart(args, dir);
     if (push) return at;

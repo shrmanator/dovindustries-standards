@@ -61,6 +61,14 @@ describe("which push git's hook checks", () => {
     }
   });
 
+  test("a tag pushed onto a branch is checked like a branch", () => {
+    const head = "1".repeat(40);
+    const onto = { localRef: "refs/tags/v1", localSha: "2".repeat(40), remoteSha: ZERO };
+
+    assert.ok("blocked" in pushPlan([{ ...onto, remoteRef: "refs/heads/main" }], head));
+    assert.ok("skip" in pushPlan([{ ...onto, remoteRef: "refs/tags/v1" }], head));
+  });
+
   test("refuses a branch other than the one checked out, naming it", () => {
     const dir = project();
     git(dir, "branch", "other", "HEAD~1");
@@ -113,6 +121,27 @@ describe("which repository the Claude Code hook checks", () => {
     assert.equal(pushFolder("git -C ../b push", "/work/a"), resolve("/work", "b"));
     assert.equal(pushFolder('cd "/x y" ; FOO=1 git push', "/work"), resolve("/x y"));
     assert.equal(pushFolder("git status", "/work"), null);
+  });
+
+  test("a folder the shell works out itself leaves the start folder", () => {
+    for (const command of [
+      "cd $APP && git push",
+      "cd ~/app && git push",
+      "cd - && git push",
+      "cd `pwd`/app && git push",
+      "git -C $APP push",
+    ]) {
+      assert.equal(pushFolder(command, "/work"), "/work", command);
+    }
+  });
+
+  test("checks the start folder's repository when the push folder is no repository", () => {
+    const session = project();
+    const command = `cd ${JSON.stringify(tempDir())} && git push --no-verify`;
+
+    const result = hook(session, command, { fail: "gate", input: { cwd: session } });
+
+    assert.equal(result.status, 2, "the start folder's failing gate blocks it");
   });
 
   test("checks the repository a cd moved to, not the session's", () => {

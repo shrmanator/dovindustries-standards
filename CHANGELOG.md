@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.3
+
+- A tag pushed onto a branch, such as `git push origin v1.0:main`, is checked
+  like a branch: what a ref lands as on the remote decides whether it is a
+  tag.
+- From Claude Code, a folder the shell works out itself (`cd $DIR`, `cd ~`,
+  `cd -`) or one that is no repository leaves the check on the folder the
+  command starts in, rather than on a guess.
+
 ## 0.16.2
 
 - The push check checks what is actually pushed. git's hook reads the refs
