@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.9
+
+- From Claude Code, the push check also treats any mention of `hooksPath`,
+  `--config-env`, or a `GIT_CONFIG...` setting in the command as turning off
+  git's own hook, and checks the push itself.
+- Setup's check for Ruff runs from a private temporary folder, not the shared
+  one, where someone else could leave a `ruff.py`.
+
 ## 0.16.8
 
 Fixes from a security scan of the standards:

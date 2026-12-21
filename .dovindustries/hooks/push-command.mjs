@@ -148,10 +148,11 @@ function withoutAssignments(part) {
 /** Words that stop git's own pre-push hook, or point git at another repository. */
 const BYPASSES_HOOK = [
   /^--no-verify$/,
-  /^core\.hookspath=/i,
+  /hookspath/i,
+  /^--config-env(=|$)/,
   /^--git-dir(=|$)/,
   /^--work-tree(=|$)/,
-  /^GIT_(DIR|WORK_TREE)=/,
+  /^GIT_(DIR|WORK_TREE|CONFIG\w*)=/,
 ];
 
 /**

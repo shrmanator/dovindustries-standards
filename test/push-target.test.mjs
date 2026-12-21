@@ -214,6 +214,9 @@ describe("when git's own hook won't check a push", () => {
       "git --git-dir=../other/.git push",
       "git push $FLAGS",
       "out=$(git push --no-verify)",
+      "git config core.hooksPath /dev/null; git push",
+      "GIT_CONFIG_PARAMETERS=x git push",
+      "git --config-env=core.hooksPath=X push",
     ]) {
       assert.ok(skipsGitHook(command), command);
     }

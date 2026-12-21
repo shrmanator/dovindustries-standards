@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.16.8 setup
+   npx github:shrmanator/dovindustries-standards#v0.16.9 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -61,7 +61,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.8 update
+npx github:shrmanator/dovindustries-standards#v0.16.9 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +71,7 @@ npx github:shrmanator/dovindustries-standards#v0.16.8 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.8
+npx github:shrmanator/dovindustries-standards#v0.16.9
 ```
 
 This puts:
@@ -116,7 +116,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.16.8 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.16.9 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:

@@ -5,7 +5,7 @@
  * a requirements line that is already there is never changed.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hasPytestConfig, hasRuffConfig, hasTypeCheckerConfig, usesPyright } from "./gate.mjs";
@@ -24,8 +24,15 @@ const REQUIREMENT_NAME = /^\s*([A-Za-z0-9._-]+)/;
  * It runs from a temporary folder: `python -m` looks in the current folder
  * first, and a project's own `ruff.py` must not run just to answer this.
  */
-const toolsInstalled = () =>
-  spawnSync(python(), ["-m", "ruff", "--version"], { cwd: tmpdir() }).status === 0;
+function toolsInstalled() {
+  // A private folder: a shared temp folder could hold someone else's ruff.py.
+  const empty = mkdtempSync(join(tmpdir(), "dovindustries-"));
+  try {
+    return spawnSync(python(), ["-m", "ruff", "--version"], { cwd: empty }).status === 0;
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+}
 
 /** @param {string} line */
 const requirementName = (line) => line.match(REQUIREMENT_NAME)?.[1].toLowerCase() ?? "";
