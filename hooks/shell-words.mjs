@@ -10,10 +10,12 @@
 const OPERATORS = new Set([";", "&", "|", "(", ")", "\n"]);
 
 /** A backslash before a line break joins the two lines into one. */
-const CONTINUATION = /^\\\r?\n/;
+// Only before a line feed: before a carriage return, the backslash escapes it,
+// and the line feed after still ends the command.
+const CONTINUATION = /^\\\n/;
 
 /** @param {string} text @param {number} i The length of a continuation at `i`, or 0. */
-const continuation = (text, i) => CONTINUATION.exec(text.slice(i, i + 3))?.[0].length ?? 0;
+const continuation = (text, i) => CONTINUATION.exec(text.slice(i, i + 2))?.[0].length ?? 0;
 
 /**
  * Where the `$(...)` that opens at `start` ends: the index after its closing
@@ -75,8 +77,10 @@ function doubleQuoted(text, start) {
 function singleQuoted(text, i) {
   const ansi = text[i] === "$";
   const open = i + (ansi ? 2 : 1);
-  const end = text.indexOf("'", open);
-  const close = end < 0 ? text.length : end;
+  let close = open;
+  // In ANSI-C quoting, \' is a quote inside the string, not its end.
+  while (close < text.length && text[close] !== "'") close += ansi && text[close] === "\\" ? 2 : 1;
+  close = Math.min(close, text.length);
   return { value: text.slice(open, close), end: close + 1, expands: ansi };
 }
 

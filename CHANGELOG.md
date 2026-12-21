@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.7
+
+- The push check's command reader matches the shell in two more places: a
+  backslash joins lines only before a line feed, not a carriage return, and
+  `\'` inside `$'...'` doesn't end the string.
+
 ## 0.16.6
 
 - From Claude Code, the push check finds a push inside a substitution, such
