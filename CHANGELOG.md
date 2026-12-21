@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.4
+
+- From Claude Code, a `cd` inside brackets, as in `(cd app) && git push`, no
+  longer moves where the push check looks: the brackets run a subshell, so
+  the push runs from the folder outside them.
+
 ## 0.16.3
 
 - A tag pushed onto a branch, such as `git push origin v1.0:main`, is checked

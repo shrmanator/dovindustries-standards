@@ -123,6 +123,14 @@ describe("which repository the Claude Code hook checks", () => {
     assert.equal(pushFolder("git status", "/work"), null);
   });
 
+  test("a cd inside brackets ends at the closing bracket, as in a subshell", () => {
+    assert.equal(pushFolder("(cd app) && git push", "/work"), "/work");
+    assert.equal(pushFolder("(cd app && git push)", "/work"), resolve("/work", "app"));
+    assert.equal(pushFolder("cd a && (cd b; make) && git push", "/work"), resolve("/work", "a"));
+    assert.equal(pushFolder("((cd b)) ; git -C c push", "/work"), resolve("/work", "c"));
+    assert.equal(pushFolder("cd $(git rev-parse --show-toplevel) && git push", "/w"), "/w");
+  });
+
   test("a folder the shell works out itself leaves the start folder", () => {
     for (const command of [
       "cd $APP && git push",

@@ -45,8 +45,22 @@ function gitPart(args, dir) {
 }
 
 /**
+ * The folder after one part of the command: a `cd` moves it, to the start
+ * folder when it can't follow where.
+ *
+ * @param {string[]} parsed The part's words.
+ * @param {string} dir
+ * @param {string} startDir
+ */
+function folderAfter([program, target], dir, startDir) {
+  if (!["cd", "pushd"].includes(program ?? "") || !target) return dir;
+  return unknowable(target) ? startDir : resolve(dir, unquote(target));
+}
+
+/**
  * The folder the command's first `git push` runs in, following each `cd` and
- * `git -C` before it from `startDir`; null when the command doesn't push.
+ * `git -C` before it from `startDir`; null when the command doesn't push. A
+ * `cd` inside brackets runs in a subshell, so it ends at the closing bracket.
  *
  * @param {string} command
  * @param {string} startDir
@@ -54,13 +68,16 @@ function gitPart(args, dir) {
  */
 export function pushFolder(command, startDir) {
   let dir = startDir;
-  for (const part of command.split(/[;&|\n()]+/)) {
-    const [program, ...args] = words(part);
-    // A folder it can't follow: the start folder, rather than a guess.
-    if (["cd", "pushd"].includes(program) && args[0])
-      dir = unknowable(args[0]) ? startDir : resolve(dir, unquote(args[0]));
-    if (program !== "git") continue;
-    const { at, push } = gitPart(args, dir);
+  /** @type {string[]} The folders to return to at each closing bracket. */
+  const outer = [];
+  for (const part of command.split(/([()])|[;&|\n]+/)) {
+    if (part === "(") outer.push(dir);
+    else if (part === ")") dir = outer.pop() ?? dir;
+    if (!part || part === "(" || part === ")") continue;
+    const parsed = words(part);
+    dir = folderAfter(parsed, dir, startDir);
+    if (parsed[0] !== "git") continue;
+    const { at, push } = gitPart(parsed.slice(1), dir);
     if (push) return at;
   }
   return null;
