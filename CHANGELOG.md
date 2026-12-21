@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.5
+
+- From Claude Code, the push check reads a command with its quoting: a `;`,
+  bracket or space inside quotes is text, as in
+  `git commit -m "fix (x" && git push`, and a quoted or commented-out
+  `git push` is not a push. A variable in double quotes still counts as one
+  it can't follow; in single quotes it is plain text.
+
 ## 0.16.4
 
 - From Claude Code, a `cd` inside brackets, as in `(cd app) && git push`, no

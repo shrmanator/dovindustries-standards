@@ -3,58 +3,83 @@
  * `git push`, and in which folder, following `cd` and `git -C` on the way.
  */
 import { resolve } from "node:path";
+import { shellTokens } from "./shell-words.mjs";
 
-/** @param {string} word */
-const unquote = (word) => word.replace(/^(["'])(.*)\1$/, "$2");
+/** @typedef {{ word: string, literal: boolean }} Word */
 
 /**
  * A folder the shell works out itself, such as `$DIR`, `~` or `cd -`, which
  * this can't follow.
  *
- * @param {string} word
+ * @param {Word} word
  */
-const unknowable = (word) => /[$`~*?]/.test(word) || word === "-";
+const unknowable = ({ word, literal }) => !literal || word === "-";
 
 /**
- * The words of one part of the command, after any `FOO=bar` assignments.
+ * The folder `target` names from `dir`: `fallback` when it can't follow it,
+ * `dir` when there is none.
  *
- * @param {string} part
+ * @param {Word | undefined} target
+ * @param {string} dir
+ * @param {string} fallback
  */
-function words(part) {
-  const all = part.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
-  let i = 0;
-  while (/^\w+=/.test(all[i] ?? "")) i += 1;
-  return all.slice(i);
+function folderFor(target, dir, fallback) {
+  if (!target) return dir;
+  return unknowable(target) ? fallback : resolve(dir, target.word);
 }
 
 /**
- * The folder a `git ...` part runs in, and whether it is a push.
+ * The folder a `git ...` command runs in, and whether it is a push.
  *
- * @param {string[]} args The words after `git`.
+ * @param {Word[]} args The words after `git`.
  * @param {string} dir
  */
-function gitPart(args, dir) {
+function gitCommand(args, dir) {
+  const word = (/** @type {number} */ n) => args[n]?.word ?? "";
   let at = dir;
   let i = 0;
-  while (args[i]?.startsWith("-")) {
-    const next = args[i + 1] ?? "";
-    if (args[i] === "-C") at = unknowable(next) ? dir : resolve(at, unquote(next));
-    i += ["-C", "-c"].includes(args[i]) ? 2 : 1;
+  while (word(i).startsWith("-")) {
+    if (word(i) === "-C") at = folderFor(args[i + 1], at, dir);
+    i += ["-C", "-c"].includes(word(i)) ? 2 : 1;
   }
-  return { at, push: args[i] === "push" };
+  return { at, push: word(i) === "push" };
 }
 
 /**
- * The folder after one part of the command: a `cd` moves it, to the start
- * folder when it can't follow where.
+ * The folder after one simple command: a `cd` moves it, to the start folder
+ * when it can't follow where.
  *
- * @param {string[]} parsed The part's words.
+ * @param {Word[]} command
  * @param {string} dir
  * @param {string} startDir
  */
 function folderAfter([program, target], dir, startDir) {
-  if (!["cd", "pushd"].includes(program ?? "") || !target) return dir;
-  return unknowable(target) ? startDir : resolve(dir, unquote(target));
+  return ["cd", "pushd"].includes(program?.word ?? "") ? folderFor(target, dir, startDir) : dir;
+}
+
+/**
+ * The command's simple commands, each as its words after any `FOO=bar`
+ * assignments, with the brackets around them.
+ *
+ * @param {string} command
+ * @returns {(Word[] | "(" | ")")[]}
+ */
+function simpleCommands(command) {
+  /** @type {(Word[] | "(" | ")")[]} */
+  const parts = [];
+  /** @type {Word[]} */
+  let current = [];
+  for (const token of shellTokens(command)) {
+    if ("word" in token) {
+      if (current.length || !/^\w+=/.test(token.word)) current.push(token);
+      continue;
+    }
+    parts.push(current);
+    current = [];
+    if (token.op === "(" || token.op === ")") parts.push(token.op);
+  }
+  parts.push(current);
+  return parts;
 }
 
 /**
@@ -70,15 +95,15 @@ export function pushFolder(command, startDir) {
   let dir = startDir;
   /** @type {string[]} The folders to return to at each closing bracket. */
   const outer = [];
-  for (const part of command.split(/([()])|[;&|\n]+/)) {
+  for (const part of simpleCommands(command)) {
     if (part === "(") outer.push(dir);
     else if (part === ")") dir = outer.pop() ?? dir;
-    if (!part || part === "(" || part === ")") continue;
-    const parsed = words(part);
-    dir = folderAfter(parsed, dir, startDir);
-    if (parsed[0] !== "git") continue;
-    const { at, push } = gitPart(parsed.slice(1), dir);
-    if (push) return at;
+    else {
+      dir = folderAfter(part, dir, startDir);
+      if (part[0]?.word !== "git") continue;
+      const { at, push } = gitCommand(part.slice(1), dir);
+      if (push) return at;
+    }
   }
   return null;
 }

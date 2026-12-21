@@ -131,6 +131,19 @@ describe("which repository the Claude Code hook checks", () => {
     assert.equal(pushFolder("cd $(git rev-parse --show-toplevel) && git push", "/w"), "/w");
   });
 
+  test("brackets, semicolons and spaces inside quotes are text, not syntax", () => {
+    const at = (command) => pushFolder(command, "/work");
+    assert.equal(at('git commit -m "fix (x" && cd app && git push'), resolve("/work", "app"));
+    assert.equal(at('cd app && git commit -m "done)" && git push'), resolve("/work", "app"));
+    assert.equal(at("git commit -m 'a; cd /tmp' && git push"), "/work");
+    assert.equal(at('cd "my app" && git push'), resolve("/work", "my app"));
+    assert.equal(at("cd my\\ app && git push"), resolve("/work", "my app"));
+    assert.equal(at('echo "git push" && git status'), null, "a quoted push is no push");
+    assert.equal(at("# git push\ngit status"), null, "a commented push is no push");
+    assert.equal(at('cd "$APP" && git push'), "/work", "a variable in quotes still expands");
+    assert.equal(at("cd '$APP' && git push"), resolve("/work", "$APP"), "but not in single quotes");
+  });
+
   test("a folder the shell works out itself leaves the start folder", () => {
     for (const command of [
       "cd $APP && git push",

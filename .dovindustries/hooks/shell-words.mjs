@@ -1,0 +1,152 @@
+/**
+ * Splits a shell command into words and operators the way the shell does for
+ * quoting: a `;`, `(` or space inside quotes is part of a word, not syntax.
+ * It does not run or expand anything; a word the shell would expand, such as
+ * `$DIR`, `~` or `$(pwd)`, is marked as not literal instead.
+ */
+
+/** @typedef {{ word: string, literal: boolean } | { op: string }} Token */
+
+const OPERATORS = new Set([";", "&", "|", "(", ")", "\n"]);
+
+/**
+ * Where the `$(...)` that opens at `start` ends: the index after its closing
+ * bracket, skipping quoted text and nested brackets.
+ *
+ * @param {string} text
+ * @param {number} start The index of the `$`.
+ */
+function substitutionEnd(text, start) {
+  let depth = 0;
+  let i = start + 1;
+  for (; i < text.length; i += 1) {
+    const char = text[i];
+    if (char === "'" || char === '"') {
+      const close = text.indexOf(char, i + 1);
+      i = close < 0 ? text.length : close;
+    } else if (char === "(") depth += 1;
+    else if (char === ")" && --depth === 0) return i + 1;
+  }
+  return text.length;
+}
+
+/**
+ * Reads one double-quoted string from just after its opening quote; returns
+ * its text, where it ends, and whether it expands anything.
+ *
+ * @param {string} text
+ * @param {number} start
+ */
+function doubleQuoted(text, start) {
+  let value = "";
+  let expands = false;
+  let i = start;
+  while (i < text.length && text[i] !== '"') {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      value += text[i + 1];
+      i += 2;
+      continue;
+    }
+    if (text[i] === "$" || text[i] === "`") expands = true;
+    const end = text.startsWith("$(", i) ? substitutionEnd(text, i) : i + 1;
+    value += text.slice(i, end);
+    i = end;
+  }
+  return { value, end: i + 1, expands };
+}
+
+/**
+ * Reads the quoted, substituted or escaped piece of a word that starts at
+ * `i`; null when the character there is plain.
+ *
+ * @param {string} text
+ * @param {number} i
+ * @returns {{ value: string, end: number, expands: boolean } | null}
+ */
+function quotedPiece(text, i) {
+  const char = text[i];
+  if (char === "'") {
+    const end = text.indexOf("'", i + 1);
+    const close = end < 0 ? text.length : end;
+    return { value: text.slice(i + 1, close), end: close + 1, expands: false };
+  }
+  if (char === '"') return doubleQuoted(text, i + 1);
+  if (char === "\\") return { value: text[i + 1] ?? "", end: i + 2, expands: false };
+  if (text.startsWith("$(", i)) {
+    const end = substitutionEnd(text, i);
+    return { value: text.slice(i, end), end, expands: true };
+  }
+  if (char === "`") {
+    const end = text.indexOf("`", i + 1);
+    const close = end < 0 ? text.length : end + 1;
+    return { value: text.slice(i, close), end: close, expands: true };
+  }
+  return null;
+}
+
+/** @param {string} char True for a space or operator, which ends a word. */
+const endsWord = (char) => /\s/.test(char) || OPERATORS.has(char);
+
+/**
+ * True when an unquoted character expands: a variable, a file pattern, or
+ * the home folder at a word's start.
+ *
+ * @param {string} char
+ * @param {boolean} atStart
+ */
+const expands = (char, atStart) => /[$*?]/.test(char) || (char === "~" && atStart);
+
+/**
+ * Reads one word from `start`, up to an unquoted space or operator.
+ *
+ * @param {string} text
+ * @param {number} start
+ */
+function readWord(text, start) {
+  let word = "";
+  let literal = true;
+  let i = start;
+  while (i < text.length && !endsWord(text[i] ?? "")) {
+    const piece = quotedPiece(text, i);
+    if (piece) {
+      word += piece.value;
+      literal &&= !piece.expands;
+      i = piece.end;
+      continue;
+    }
+    literal &&= !expands(text[i] ?? "", i === start);
+    word += text[i];
+    i += 1;
+  }
+  return { token: { word, literal }, end: i };
+}
+
+/**
+ * The command's words and operators, in order.
+ *
+ * @param {string} text
+ * @returns {Token[]}
+ */
+export function shellTokens(text) {
+  /** @type {Token[]} */
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    const char = text[i] ?? "";
+    if (OPERATORS.has(char)) {
+      tokens.push({ op: char });
+      i += 1;
+    } else if (/\s/.test(char)) {
+      i += 1;
+    } else if (char === "#") {
+      // A comment runs to the end of the line.
+      const end = text.indexOf("\n", i);
+      i = end < 0 ? text.length : end;
+    } else {
+      const { token, end } = readWord(text, i);
+      tokens.push(token);
+      i = end;
+    }
+  }
+  return tokens;
+}
