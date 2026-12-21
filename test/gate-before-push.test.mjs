@@ -57,6 +57,19 @@ describe("gate before push: reading its settings", () => {
     assert.equal(result.runs.length, 4);
   });
 
+  test("blocks a workingDirectory outside the repository", () => {
+    for (const folder of ["../other", "/elsewhere", "frontend/../../x"]) {
+      const dir = project();
+      write(dir, { [CONFIG]: JSON.stringify({ workingDirectory: folder }) });
+
+      const result = hook(dir, "git push");
+
+      assert.equal(result.status, 2, folder);
+      assert.match(result.stderr, /workingDirectory .* is outside the repository/);
+      assert.deepEqual(result.runs, [], "nothing ran");
+    }
+  });
+
   test("blocks when dovindustries.json is invalid", () => {
     const dir = tempDir();
     write(dir, { [CONFIG]: "{ not json" });

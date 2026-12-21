@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { git, runScript, tempDir, tempProject } from "./helpers.mjs";
@@ -257,6 +264,25 @@ describe("sync --check", () => {
 });
 
 describe("sync refuses unsafe runs", () => {
+  test("refuses a .dovindustries that links outside the project, and touches nothing there", () => {
+    const outside = tempDir();
+    mkdirSync(join(outside, "hooks"));
+    writeFileSync(join(outside, "hooks", "someone-elses.mjs"), "keep me\n");
+    writeFileSync(join(outside, "notes.txt"), "keep me too\n");
+    const project = tempProject();
+    // A junction on Windows, which needs no special rights; a link elsewhere.
+    symlinkSync(outside, join(project, ".dovindustries"), "junction");
+
+    for (const command of [[project], ["setup", project, "--no-install"]]) {
+      const result = runScript(SYNC, command);
+
+      assert.equal(result.status, 1, command.join(" "));
+      assert.match(result.stderr, /\.dovindustries is a link to somewhere else/);
+    }
+    assert.deepEqual(readdirSync(outside).sort(), ["hooks", "notes.txt"]);
+    assert.deepEqual(readdirSync(join(outside, "hooks")), ["someone-elses.mjs"]);
+  });
+
   test("reports unusable settings before copying anything", () => {
     for (const settings of [
       "{ not json",

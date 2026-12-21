@@ -32,7 +32,7 @@ import {
   outdatedInstall,
   STANDARDS_PKG,
 } from "./gate-config.mjs";
-import { isPush, pushFolder } from "./push-command.mjs";
+import { isPush, pushFolders, skipsGitHook } from "./push-command.mjs";
 import { parsePushedRefs, pushPlan } from "./pushed-refs.mjs";
 import { runCheck } from "./run-check.mjs";
 
@@ -322,15 +322,30 @@ export function gitHookRunsGate(projectDir) {
  */
 async function claudeHook(sessionDir) {
   const { command, cwd } = readToolCall(sessionDir);
-  const folder = pushFolder(command, cwd);
-  if (!folder) return 0;
   // A folder that is no repository can't be what pushes: check the one the
   // command starts in, rather than let the push through unchecked.
-  const projectDir = repositoryRoot(folder) ?? repositoryRoot(cwd) ?? sessionDir;
-  const skipsGitHook = /(^|\s)--no-verify\b/.test(command);
-  if (gitHookRunsGate(projectDir) && !skipsGitHook) return 0;
-  const status = await gateBeforePush(projectDir, claudeNotice, upstreamCommit(projectDir));
-  // Claude Code blocks the whole Bash command, not only its push.
+  const repositories = new Set(
+    pushFolders(command, cwd).map(
+      (folder) => repositoryRoot(folder) ?? repositoryRoot(cwd) ?? sessionDir,
+    ),
+  );
+  const bypassed = skipsGitHook(command);
+  for (const projectDir of repositories) {
+    if (gitHookRunsGate(projectDir) && !bypassed) continue;
+    const status = await gateBeforePush(projectDir, claudeNotice, upstreamCommit(projectDir));
+    if (status !== 0) return blockedCommand(command, status);
+  }
+  return 0;
+}
+
+/**
+ * Claude Code blocks the whole Bash command, not only its push: say so when
+ * it also commits.
+ *
+ * @param {string} command
+ * @param {number} status
+ */
+function blockedCommand(command, status) {
   if (status === 2 && /\bgit\b[^;&|]*\bcommit\b/.test(command)) {
     process.stderr.write(
       "\nNone of this command ran, so the commit didn't happen either. Commit on its own, then push once the checks pass.\n",

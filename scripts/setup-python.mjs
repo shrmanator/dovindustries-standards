@@ -6,6 +6,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hasPytestConfig, hasRuffConfig, hasTypeCheckerConfig, usesPyright } from "./gate.mjs";
 import { python } from "./run-gate.mjs";
@@ -18,8 +19,13 @@ const REQUIREMENT_NAME = /^\s*([A-Za-z0-9._-]+)/;
 
 /** @typedef {import("./setup-javascript.mjs").SetupPlan} SetupPlan */
 
-/** True when the Python the gate runs has Ruff, so its tools are installed. */
-const toolsInstalled = () => spawnSync(python(), ["-m", "ruff", "--version"]).status === 0;
+/**
+ * True when the Python the gate runs has Ruff, so its tools are installed.
+ * It runs from a temporary folder: `python -m` looks in the current folder
+ * first, and a project's own `ruff.py` must not run just to answer this.
+ */
+const toolsInstalled = () =>
+  spawnSync(python(), ["-m", "ruff", "--version"], { cwd: tmpdir() }).status === 0;
 
 /** @param {string} line */
 const requirementName = (line) => line.match(REQUIREMENT_NAME)?.[1].toLowerCase() ?? "";

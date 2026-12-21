@@ -15,12 +15,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { installGitHook } from "./git-hook.mjs";
+import { linkProblem } from "./links.mjs";
 import { done } from "./style.mjs";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
 import { hasCurrentHooks, readSettings, withCurrentHooks } from "./settings.mjs";
-import { expectedFiles, outdatedFiles, staleFiles, version } from "./standards.mjs";
+import { expectedFiles, outdatedFiles, SHARED_DIR, staleFiles, version } from "./standards.mjs";
 
 // Runs the project's installed copy, never one fetched from the npm registry.
 const SYNC_COMMAND = "npx --no dovindustries-standards";
@@ -146,6 +147,9 @@ function removeWithEmptyFolders(file) {
 /** @param {Plan} plan */
 function sync({ projectDir, settingsPath, expected }) {
   // Validate everything before changing anything.
+  const written = [SHARED_DIR, ".claude", "AGENTS.md", "CLAUDE.md", ...expected.keys()];
+  const linked = linkProblem(projectDir, [...written, relative(projectDir, settingsPath)]);
+  if (linked) fail(linked);
   const settings = settingsOrFail(settingsPath);
   instructionsOrFail(projectDir);
   for (const [path, source] of outdatedFiles(projectDir, expected)) {

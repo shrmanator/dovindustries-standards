@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.16.7 setup
+   npx github:shrmanator/dovindustries-standards#v0.16.8 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -61,7 +61,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.7 update
+npx github:shrmanator/dovindustries-standards#v0.16.8 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +71,7 @@ npx github:shrmanator/dovindustries-standards#v0.16.7 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.7
+npx github:shrmanator/dovindustries-standards#v0.16.8
 ```
 
 This puts:
@@ -116,7 +116,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.16.7 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.16.8 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -243,7 +243,7 @@ defaults, add `dovindustries.json` at the repository root:
 ```
 
 - **`workingDirectory`** (default `.`): the folder with the code, if it isn't
-  the repository root. The rules stay at the root, where agents read them.
+  the repository root. It must be inside the repository. The rules stay at the root, where agents read them.
 - **`format`** (default `format:check`): the format-check script and its
   arguments. `$BASE` stands for the commit to compare with, so existing code
   can check changed files only: `format:changed $BASE`.

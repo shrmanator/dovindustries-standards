@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, test } from "node:test";
-import { pushFolder } from "../hooks/push-command.mjs";
+import { pushFolder, skipsGitHook } from "../hooks/push-command.mjs";
 import { parsePushedRefs, pushPlan } from "../hooks/pushed-refs.mjs";
 import { git, tempDir } from "./helpers.mjs";
 import { HOOK, hook, project } from "./push-fixture.mjs";
@@ -200,5 +200,55 @@ describe("which repository the Claude Code hook checks", () => {
 
     assert.equal(result.status, 2);
     assert.ok(result.runs.every(({ cwd: ran }) => ran.startsWith(other)));
+  });
+});
+
+describe("when git's own hook won't check a push", () => {
+  test("sees --no-verify and its relatives however they are quoted", () => {
+    for (const command of [
+      "git push --no-verify",
+      'git push --no-""verify',
+      "git push '--no-verify'",
+      "git -c core.hooksPath=/dev/null push",
+      "GIT_DIR=../other/.git git push",
+      "git --git-dir=../other/.git push",
+      "git push $FLAGS",
+      "out=$(git push --no-verify)",
+    ]) {
+      assert.ok(skipsGitHook(command), command);
+    }
+    for (const command of ["git push", "git push origin main", "cd $APP && git push"]) {
+      assert.ok(!skipsGitHook(command), command);
+    }
+  });
+
+  /** A project whose clone has git's pre-push hook, which runs the gate. */
+  const withGitHook = () => {
+    const dir = project();
+    writeFileSync(join(dir, ".git", "hooks", "pre-push"), "node gate-before-push.mjs --git\n");
+    return dir;
+  };
+
+  test("runs the gate itself for a quoted --no-verify", () => {
+    const dir = withGitHook();
+
+    assert.equal(hook(dir, "git push").runs.length, 0, "git's hook covers a plain push");
+    assert.equal(hook(dir, 'git push --no-""verify', { fail: "gate" }).status, 2);
+  });
+
+  test("checks every repository a command pushes from, not only the first", () => {
+    const session = withGitHook();
+    const other = project();
+    // Git's hook checks the first push; the second repository has none.
+    const command = `git push; cd ${JSON.stringify(other)} && git push`;
+
+    const result = hook(session, command, { fail: "gate", input: { cwd: session } });
+
+    assert.equal(result.status, 2, "the second push's failing gate blocks it");
+    assert.ok(result.runs.length > 0);
+    assert.ok(
+      result.runs.every(({ cwd }) => cwd.startsWith(other)),
+      "only the second is gated",
+    );
   });
 });

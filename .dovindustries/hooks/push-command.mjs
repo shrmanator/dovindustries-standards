@@ -83,51 +83,56 @@ function simpleCommands(command) {
 }
 
 /**
- * The folder the command's first `git push` runs in, following each `cd` and
- * `git -C` before it from `startDir`; null when the command doesn't push. A
- * `cd` inside brackets runs in a subshell, so it ends at the closing bracket.
+ * The folders the command's `git push`es run in, in order, following each
+ * `cd` and `git -C` before them from `startDir`; empty when it doesn't push.
+ * A `cd` inside brackets runs in a subshell, so it ends at the closing bracket.
  *
  * @param {string} command
  * @param {string} startDir
- * @returns {string | null}
+ * @returns {string[]}
  */
-export function pushFolder(command, startDir) {
+export function pushFolders(command, startDir) {
   let dir = startDir;
   /** @type {string[]} The folders to return to at each closing bracket. */
   const outer = [];
+  /** @type {string[]} */
+  const pushes = [];
   for (const part of simpleCommands(command)) {
     if (part === "(") outer.push(dir);
     else if (part === ")") dir = outer.pop() ?? dir;
     else {
-      const pushed = pushIn(part, dir);
-      if (pushed) return pushed;
+      pushes.push(...pushesIn(part, dir));
       dir = folderAfter(withoutAssignments(part), dir, startDir);
     }
   }
-  return null;
+  return pushes;
 }
 
 /**
- * Where one simple command pushes from: itself, when it is `git push`, or a
- * command substituted into one of its words, such as `out=$(git push)`;
- * null when it doesn't push.
+ * The folder the command's first `git push` runs in; null when it doesn't
+ * push.
+ *
+ * @param {string} command
+ * @param {string} startDir
+ */
+export const pushFolder = (command, startDir) => pushFolders(command, startDir)[0] ?? null;
+
+/**
+ * Where one simple command pushes from: itself, when it is `git push`, and
+ * commands substituted into its words, such as `out=$(git push)`.
  *
  * @param {Word[]} part
  * @param {string} dir
- * @returns {string | null}
+ * @returns {string[]}
  */
-function pushIn(part, dir) {
-  for (const { word, literal } of part) {
-    if (literal) continue;
-    for (const inner of substitutions(word)) {
-      const pushed = pushFolder(inner, dir);
-      if (pushed) return pushed;
-    }
-  }
+function pushesIn(part, dir) {
+  const inner = part
+    .filter(({ literal }) => !literal)
+    .flatMap(({ word }) => substitutions(word).flatMap((text) => pushFolders(text, dir)));
   const [program, ...args] = withoutAssignments(part);
-  if (program?.word !== "git") return null;
+  if (program?.word !== "git") return inner;
   const { at, push } = gitCommand(args, dir);
-  return push ? at : null;
+  return push ? [...inner, at] : inner;
 }
 
 /**
@@ -140,10 +145,39 @@ function withoutAssignments(part) {
   return first < 0 ? [] : part.slice(first);
 }
 
+/** Words that stop git's own pre-push hook, or point git at another repository. */
+const BYPASSES_HOOK = [
+  /^--no-verify$/,
+  /^core\.hookspath=/i,
+  /^--git-dir(=|$)/,
+  /^--work-tree(=|$)/,
+  /^GIT_(DIR|WORK_TREE)=/,
+];
+
+/**
+ * True when git's own pre-push hook may not check this command's push: a
+ * word, however it is quoted, turns it off or points git elsewhere, or a
+ * `git` command has a word the shell works out itself, which could be either.
+ *
+ * @param {string} command
+ * @returns {boolean}
+ */
+export function skipsGitHook(command) {
+  return simpleCommands(command).some((part) => {
+    if (typeof part === "string") return false;
+    const isGit = withoutAssignments(part)[0]?.word === "git";
+    return part.some(
+      ({ word, literal }) =>
+        BYPASSES_HOOK.some((pattern) => pattern.test(word)) ||
+        (!literal && (isGit || substitutions(word).some(skipsGitHook))),
+    );
+  });
+}
+
 /**
  * True when one of the shell command's parts runs `git push`, with or without
  * git options before it, such as `git -C app push`.
  *
  * @param {string} command
  */
-export const isPush = (command) => pushFolder(command, ".") !== null;
+export const isPush = (command) => pushFolders(command, ".").length > 0;

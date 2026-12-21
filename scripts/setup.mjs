@@ -17,6 +17,7 @@ import { bear } from "./bear.mjs";
 import { lastLines, runQuietly } from "./run-quietly.mjs";
 import { withSpinner } from "./spinner.mjs";
 import { done, paint } from "./style.mjs";
+import { linkProblem } from "./links.mjs";
 import { assertProject, fail, runSync } from "./sync.mjs";
 
 /** @typedef {import("./setup-javascript.mjs").SetupPlan} SetupPlan */
@@ -195,6 +196,11 @@ export async function runSetup(args) {
   assertProject(projectDir);
   const result = planOrFail(projectDir);
   refuseUncommitted(projectDir, result);
+  const linked = linkProblem(
+    projectDir,
+    result.changes.map(({ path }) => path),
+  );
+  if (linked) fail(`setup changed nothing: ${linked}`);
   process.stdout.write(bear(process.stdout));
   const create = Boolean(result.eslint) && !skipInstall && (await askToCreate());
   runSync([projectDir]);

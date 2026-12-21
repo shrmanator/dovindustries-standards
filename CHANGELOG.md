@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.16.8
+
+Fixes from a security scan of the standards:
+
+- Sync and setup refuse to write or delete through a symbolic link, such as a
+  `.dovindustries` folder that links elsewhere, which would have let them
+  delete and overwrite files outside the project.
+- Setup's check for Ruff runs from a temporary folder, so it never runs a
+  project's own `ruff.py`.
+- `workingDirectory` in `dovindustries.json` must be inside the repository;
+  the push check blocks, and `update` won't install, anywhere else.
+- From Claude Code, the push check sees `--no-verify` however it is quoted,
+  and its relatives (`core.hooksPath`, `--git-dir`, `GIT_DIR`), and checks
+  every repository a command pushes from, not only the first.
+
 ## 0.16.7
 
 - The push check's command reader matches the shell in two more places: a

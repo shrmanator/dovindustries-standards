@@ -4,7 +4,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const CONFIG_FILE = "dovindustries.json";
 export const PYTHON_MARKERS = [
@@ -72,6 +72,21 @@ function readProjectConfig(projectDir) {
 const stringOption = (config, key) =>
   typeof config[key] === "string" && config[key] ? /** @type {string} */ (config[key]) : undefined;
 
+/** @param {string} projectDir True when it has a package.json or a Python project's marker. */
+const hasProject = (projectDir) =>
+  ["package.json", ...PYTHON_MARKERS].some((marker) => existsSync(join(projectDir, marker)));
+
+/**
+ * True when `folder`, from `projectDir`, leads outside it.
+ *
+ * @param {string} projectDir
+ * @param {string} folder
+ */
+function outside(projectDir, folder) {
+  const path = relative(projectDir, resolve(projectDir, folder));
+  return isAbsolute(path) || path === ".." || path.startsWith(`..${sep}`);
+}
+
 /**
  * Gate settings from optional `dovindustries.json` and project defaults; null
  * when the folder has no config, `package.json`, or Python project markers.
@@ -82,14 +97,14 @@ const stringOption = (config, key) =>
 export function gateSettings(projectDir) {
   const loaded = readProjectConfig(projectDir);
   if ("error" in loaded) return loaded;
-  const hasProject =
-    loaded.config !== null ||
-    existsSync(join(projectDir, "package.json")) ||
-    PYTHON_MARKERS.some((marker) => existsSync(join(projectDir, marker)));
-  if (!hasProject) return null;
+  if (loaded.config === null && !hasProject(projectDir)) return null;
   const config = loaded.config ?? {};
+  const folder = stringOption(config, "workingDirectory") ?? ".";
+  if (outside(projectDir, folder)) {
+    return { error: `${CONFIG_FILE}: workingDirectory "${folder}" is outside the repository` };
+  }
   return {
-    folder: stringOption(config, "workingDirectory") ?? ".",
+    folder,
     format: stringOption(config, "format") ?? "format:check",
     lint: stringOption(config, "lint") ?? "lint",
     branch: stringOption(config, "branch") ?? defaultBranch(projectDir),

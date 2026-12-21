@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { newestRelease, updateTo } from "../scripts/update.mjs";
@@ -97,20 +97,6 @@ describe("update: installing a release", () => {
     assert.equal(result.message, "installed v9.9.9, but syncing its files failed");
   });
 
-  test("installs in the app's folder that dovindustries.json names", async () => {
-    const project = tempDir();
-    write(project, {
-      "dovindustries.json": '{"workingDirectory": "frontend"}',
-      "frontend/package.json": "{}\n",
-    });
-
-    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
-
-    assert.equal(result.status, 0, result.message);
-    assert.match(read(project, "frontend/installed-with.txt"), /#v9\.9\.9$/);
-    assert.equal(read(project, "synced-with.txt"), project);
-  });
-
   test("a project with no package.json installs with npm", async () => {
     const project = tempDir();
     write(project, { "pyproject.toml": "" });
@@ -148,5 +134,35 @@ describe("update: installing a release", () => {
     assert.equal(result.status, 1);
     assert.match(result.message, /package\.json/);
     assert.throws(() => read(project, "installed-with.txt"));
+  });
+});
+
+describe("update: where it installs", () => {
+  test("installs in the app's folder that dovindustries.json names", async () => {
+    const project = tempDir();
+    write(project, {
+      "dovindustries.json": '{"workingDirectory": "frontend"}',
+      "frontend/package.json": "{}\n",
+    });
+
+    const result = await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.equal(result.status, 0, result.message);
+    assert.match(read(project, "frontend/installed-with.txt"), /#v9\.9\.9$/);
+    assert.equal(read(project, "synced-with.txt"), project);
+  });
+
+  test("never installs in a workingDirectory outside the repository", async () => {
+    const outsideApp = tempDir();
+    write(outsideApp, { "package.json": "{}\n" });
+    const project = tempDir();
+    write(project, {
+      "package.json": "{}\n",
+      "dovindustries.json": JSON.stringify({ workingDirectory: outsideApp }),
+    });
+
+    await withPath(fakeInstaller("npm"), () => updateTo("9.9.9", project));
+
+    assert.ok(!existsSync(join(outsideApp, "installed-with.txt")), "installed outside");
   });
 });

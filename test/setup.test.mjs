@@ -173,6 +173,19 @@ describe("setup, Python", () => {
     assert.doesNotMatch(setup(project).stdout, /Pin the tools/);
   });
 
+  test("never runs a project's own ruff module while checking for Ruff", () => {
+    const project = newPythonApp();
+    const marker = join(tempDir(), "ran.txt");
+    write(project, {
+      "ruff.py": `open(${JSON.stringify(marker)}, "w").write("ran")\n`,
+    });
+
+    // From the project's own folder, as the setup guide says to run it.
+    runScript(CLI, ["setup", project, "--no-install"], { cwd: project });
+
+    assert.ok(!existsSync(marker), "setup ran the project's ruff.py");
+  });
+
   test("says how to install the Python tools where the gate's Python lacks them", () => {
     const venv = join(tempDir(), "empty-venv");
     const run = runScript(CLI, ["setup", newPythonApp(), "--no-install"], {
