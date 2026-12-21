@@ -142,6 +142,12 @@ describe("which repository the Claude Code hook checks", () => {
     assert.equal(at("# git push\ngit status"), null, "a commented push is no push");
     assert.equal(at('cd "$APP" && git push'), "/work", "a variable in quotes still expands");
     assert.equal(at("cd '$APP' && git push"), resolve("/work", "$APP"), "but not in single quotes");
+    assert.equal(at("git pu\\\nsh"), "/work", "a line continuation joins the word");
+    assert.equal(at("cd app && git push \\\r\n  origin main"), resolve("/work", "app"));
+    assert.equal(at("cd $'app' && git push"), "/work", "ANSI-C quoting can't be followed");
+    assert.equal(at("cd app && out=$(git push 2>&1)"), resolve("/work", "app"));
+    assert.equal(at('echo "`git -C b push`"'), resolve("/work", "b"));
+    assert.equal(at("FOO=1 BAR=2 git push"), "/work");
   });
 
   test("a folder the shell works out itself leaves the start folder", () => {

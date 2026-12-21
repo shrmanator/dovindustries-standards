@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.6
+
+- From Claude Code, the push check finds a push inside a substitution, such
+  as `out=$(git push 2>&1)`, and follows a backslash at the end of a line,
+  which joins two lines into one command. `$'...'` quoting counts as text it
+  can't follow.
+
 ## 0.16.5
 
 - From Claude Code, the push check reads a command with its quoting: a `;`,

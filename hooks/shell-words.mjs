@@ -9,6 +9,12 @@
 
 const OPERATORS = new Set([";", "&", "|", "(", ")", "\n"]);
 
+/** A backslash before a line break joins the two lines into one. */
+const CONTINUATION = /^\\\r?\n/;
+
+/** @param {string} text @param {number} i The length of a continuation at `i`, or 0. */
+const continuation = (text, i) => CONTINUATION.exec(text.slice(i, i + 3))?.[0].length ?? 0;
+
 /**
  * Where the `$(...)` that opens at `start` ends: the index after its closing
  * bracket, skipping quoted text and nested brackets.
@@ -43,8 +49,9 @@ function doubleQuoted(text, start) {
   let i = start;
   while (i < text.length && text[i] !== '"') {
     if (text[i] === "\\" && i + 1 < text.length) {
-      value += text[i + 1];
-      i += 2;
+      const joined = continuation(text, i);
+      value += joined ? "" : text[i + 1];
+      i += joined || 2;
       continue;
     }
     if (text[i] === "$" || text[i] === "`") expands = true;
@@ -55,32 +62,67 @@ function doubleQuoted(text, start) {
   return { value, end: i + 1, expands };
 }
 
+/** @typedef {{ value: string, end: number, expands: boolean }} Piece */
+
+/**
+ * A single-quoted string from `i`, or an ANSI-C one (`$'...'`), whose escapes
+ * make it something this can't follow.
+ *
+ * @param {string} text
+ * @param {number} i
+ * @returns {Piece}
+ */
+function singleQuoted(text, i) {
+  const ansi = text[i] === "$";
+  const open = i + (ansi ? 2 : 1);
+  const end = text.indexOf("'", open);
+  const close = end < 0 ? text.length : end;
+  return { value: text.slice(open, close), end: close + 1, expands: ansi };
+}
+
+/**
+ * An escaped character from `i`; a line continuation joins the lines.
+ *
+ * @param {string} text
+ * @param {number} i
+ * @returns {Piece}
+ */
+function escaped(text, i) {
+  const joined = continuation(text, i);
+  return { value: joined ? "" : (text[i + 1] ?? ""), end: i + (joined || 2), expands: false };
+}
+
+/**
+ * A command substitution from `i`, `$(...)` or in backquotes.
+ *
+ * @param {string} text
+ * @param {number} i
+ * @returns {Piece}
+ */
+function substitution(text, i) {
+  if (text[i] === "$") {
+    const end = substitutionEnd(text, i);
+    return { value: text.slice(i, end), end, expands: true };
+  }
+  const end = text.indexOf("`", i + 1);
+  const close = end < 0 ? text.length : end + 1;
+  return { value: text.slice(i, close), end: close, expands: true };
+}
+
 /**
  * Reads the quoted, substituted or escaped piece of a word that starts at
  * `i`; null when the character there is plain.
  *
  * @param {string} text
  * @param {number} i
- * @returns {{ value: string, end: number, expands: boolean } | null}
+ * @returns {Piece | null}
  */
 function quotedPiece(text, i) {
   const char = text[i];
-  if (char === "'") {
-    const end = text.indexOf("'", i + 1);
-    const close = end < 0 ? text.length : end;
-    return { value: text.slice(i + 1, close), end: close + 1, expands: false };
-  }
+  if (char === "\\") return escaped(text, i);
   if (char === '"') return doubleQuoted(text, i + 1);
-  if (char === "\\") return { value: text[i + 1] ?? "", end: i + 2, expands: false };
-  if (text.startsWith("$(", i)) {
-    const end = substitutionEnd(text, i);
-    return { value: text.slice(i, end), end, expands: true };
-  }
-  if (char === "`") {
-    const end = text.indexOf("`", i + 1);
-    const close = end < 0 ? text.length : end + 1;
-    return { value: text.slice(i, close), end: close, expands: true };
-  }
+  if (char === "'" || text.startsWith("$'", i)) return singleQuoted(text, i);
+  if (char === "`" || text.startsWith("$(", i)) return substitution(text, i);
   return null;
 }
 
@@ -122,6 +164,30 @@ function readWord(text, start) {
 }
 
 /**
+ * The commands that a word's `$(...)` and backquoted substitutions run.
+ *
+ * @param {string} word
+ * @returns {string[]}
+ */
+export function substitutions(word) {
+  /** @type {string[]} */
+  const inner = [];
+  let i = 0;
+  while (i < word.length) {
+    if (word.startsWith("$(", i)) {
+      const end = substitutionEnd(word, i);
+      inner.push(word.slice(i + 2, end - 1));
+      i = end;
+    } else if (word[i] === "`") {
+      const end = word.indexOf("`", i + 1);
+      inner.push(word.slice(i + 1, end < 0 ? word.length : end));
+      i = end < 0 ? word.length : end + 1;
+    } else i += 1;
+  }
+  return inner;
+}
+
+/**
  * The command's words and operators, in order.
  *
  * @param {string} text
@@ -136,6 +202,8 @@ export function shellTokens(text) {
     if (OPERATORS.has(char)) {
       tokens.push({ op: char });
       i += 1;
+    } else if (continuation(text, i)) {
+      i += continuation(text, i);
     } else if (/\s/.test(char)) {
       i += 1;
     } else if (char === "#") {

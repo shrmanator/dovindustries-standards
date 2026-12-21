@@ -3,7 +3,7 @@
  * `git push`, and in which folder, following `cd` and `git -C` on the way.
  */
 import { resolve } from "node:path";
-import { shellTokens } from "./shell-words.mjs";
+import { shellTokens, substitutions } from "./shell-words.mjs";
 
 /** @typedef {{ word: string, literal: boolean }} Word */
 
@@ -58,8 +58,8 @@ function folderAfter([program, target], dir, startDir) {
 }
 
 /**
- * The command's simple commands, each as its words after any `FOO=bar`
- * assignments, with the brackets around them.
+ * The command's simple commands, each as its words, with the brackets around
+ * them.
  *
  * @param {string} command
  * @returns {(Word[] | "(" | ")")[]}
@@ -71,7 +71,7 @@ function simpleCommands(command) {
   let current = [];
   for (const token of shellTokens(command)) {
     if ("word" in token) {
-      if (current.length || !/^\w+=/.test(token.word)) current.push(token);
+      current.push(token);
       continue;
     }
     parts.push(current);
@@ -99,13 +99,45 @@ export function pushFolder(command, startDir) {
     if (part === "(") outer.push(dir);
     else if (part === ")") dir = outer.pop() ?? dir;
     else {
-      dir = folderAfter(part, dir, startDir);
-      if (part[0]?.word !== "git") continue;
-      const { at, push } = gitCommand(part.slice(1), dir);
-      if (push) return at;
+      const pushed = pushIn(part, dir);
+      if (pushed) return pushed;
+      dir = folderAfter(withoutAssignments(part), dir, startDir);
     }
   }
   return null;
+}
+
+/**
+ * Where one simple command pushes from: itself, when it is `git push`, or a
+ * command substituted into one of its words, such as `out=$(git push)`;
+ * null when it doesn't push.
+ *
+ * @param {Word[]} part
+ * @param {string} dir
+ * @returns {string | null}
+ */
+function pushIn(part, dir) {
+  for (const { word, literal } of part) {
+    if (literal) continue;
+    for (const inner of substitutions(word)) {
+      const pushed = pushFolder(inner, dir);
+      if (pushed) return pushed;
+    }
+  }
+  const [program, ...args] = withoutAssignments(part);
+  if (program?.word !== "git") return null;
+  const { at, push } = gitCommand(args, dir);
+  return push ? at : null;
+}
+
+/**
+ * A simple command's words after any `FOO=bar` assignments before it.
+ *
+ * @param {Word[]} part
+ */
+function withoutAssignments(part) {
+  const first = part.findIndex(({ word }) => !/^\w+=/.test(word));
+  return first < 0 ? [] : part.slice(first);
 }
 
 /**
