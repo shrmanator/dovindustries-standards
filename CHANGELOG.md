@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0
+
+- The gate refuses a TypeScript project that isn't strict: one that turns
+  `strict` off, or `noImplicitAny` or `strictNullChecks` back off, in
+  `tsconfig.json`, what it inherits, or the configs it `references`. The type
+  check passed such a project without really checking it. The project's own
+  TypeScript reads the settings, so one that is strict by default needs
+  nothing.
+- A project that can't turn a setting on yet writes why on the same line, as
+  in `"strict": false, // 900 old errors to clear first`.
+
 ## 0.16.10
 
 - Stopping the push check stops it at once on Linux and macOS. It took a check

@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.16.10 setup
+   npx github:shrmanator/dovindustries-standards#v0.17.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -61,7 +61,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.10 update
+npx github:shrmanator/dovindustries-standards#v0.17.0 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +71,7 @@ npx github:shrmanator/dovindustries-standards#v0.16.10 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.16.10
+npx github:shrmanator/dovindustries-standards#v0.17.0
 ```
 
 This puts:
@@ -116,7 +116,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.16.10 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.17.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -207,6 +207,11 @@ Every project's gate has four checks: format, types, lint and tests.
 
 - **JavaScript or TypeScript:** `package.json` scripts named `format:check`,
   `lint` and `test`, plus `typecheck` when there is a `tsconfig.json`.
+  TypeScript must be strict: `strict` on, with neither `noImplicitAny` nor
+  `strictNullChecks` turned back off, in `tsconfig.json` and the configs it
+  `references`. Otherwise the type check passes code it never really checked.
+  A project that can't turn one on yet writes why on the same line, as in
+  `"strict": false, // 900 old errors to clear first`.
 - **Python:** a Ruff config (lint and format), a pyright or mypy config
   (types), and tests (a `tests/` folder or a pytest config). mypy must have
   `check_untyped_defs = true` or `strict = true`; without one, mypy skips the

@@ -84,10 +84,11 @@ others when a change touches their area.
   known, avoidable smell. Name any smell you leave and why.
 - Every project's gate has four checks: a format check, a type check (where
   the language has one), lint, and tests. In a JavaScript or TypeScript
-  project they are the `format:check`, `typecheck`, `lint` and `test` scripts.
-  In a Python project, Ruff covers format and lint, pyright or mypy covers
-  types (mypy set to check functions without type hints too), and pytest runs
-  the tests. The standards' `gate` refuses to run while one is missing.
+  project they are the `format:check`, `typecheck`, `lint` and `test` scripts,
+  and TypeScript's `strict` is on. In a Python project, Ruff covers format and
+  lint, pyright or mypy covers types (mypy set to check functions without type
+  hints too), and pytest runs the tests. The standards' `gate` refuses to run
+  while one is missing.
 - Run the gate before saying you are done; the standards' `gate` command runs
   all four checks. Never claim a check passed unless you ran it and saw it
   pass.

@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isJavascriptProject, isPythonProject, readIfExists } from "./standards.mjs";
+import { strictProblems } from "./strict-typescript.mjs";
 
 /** npm scripts every JavaScript or TypeScript project's gate runs. */
 export const GATE_SCRIPTS = ["format:check", "lint", "test"];
@@ -32,12 +33,11 @@ export function npmScripts(projectDir) {
 /** @param {string} projectDir */
 function javascriptProblems(projectDir) {
   const scripts = npmScripts(projectDir);
-  const required = existsSync(join(projectDir, "tsconfig.json"))
-    ? [...GATE_SCRIPTS, TYPECHECK_SCRIPT]
-    : GATE_SCRIPTS;
-  return required
+  const typescript = existsSync(join(projectDir, "tsconfig.json"));
+  const missing = [...GATE_SCRIPTS, ...(typescript ? [TYPECHECK_SCRIPT] : [])]
     .filter((name) => typeof scripts[name] !== "string")
     .map((name) => `quality gate: package.json has no "${name}" script`);
+  return typescript ? [...missing, ...strictProblems(projectDir)] : missing;
 }
 
 /**

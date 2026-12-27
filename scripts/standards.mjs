@@ -23,7 +23,7 @@ export const RULES_SOURCE = join(ROOT, "standards", "rules.md");
 export const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 
 /** @param {string} path */
-const toPosix = (path) => path.split(sep).join("/");
+export const toPosix = (path) => path.split(sep).join("/");
 
 /**
  * @param {string} dir
