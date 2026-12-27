@@ -15,6 +15,8 @@ const NO_DEBUG_OUTPUT =
   "Remove the debug output, or use the project's logger. console.warn and console.error are allowed.";
 const IMPORT_CYCLE =
   "These modules import each other. Move what both need into a third module that both import.";
+const PYTHON_IMPORT_CYCLE =
+  "These modules import each other. Move what both need into a third module that both import. Moving the import inside a function only hides the circle. One that only type hints need goes under `if TYPE_CHECKING:`.";
 const TYPE_HINT =
   "Give it the real type, not Any. For a value the function only passes on, use object.";
 const DELETE_UNUSED = "Delete it. If it has to stay, start its name with an underscore.";
@@ -48,6 +50,7 @@ const HINTS = [
   ["PGH003", EXPLAIN_SILENCED],
   ["PGH004", EXPLAIN_SILENCED],
   ["RUF100", "Delete the noqa comment: it no longer silences anything."],
+  ["new circular import", PYTHON_IMPORT_CYCLE],
   ["ANN001", TYPE_HINT],
   ["ANN201", TYPE_HINT],
   ["ANN202", TYPE_HINT],

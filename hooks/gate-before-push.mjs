@@ -2,11 +2,11 @@
 /**
  * Runs every standards check before a push, and blocks the push when one
  * fails: the standards are up to date, the change and its Python files are
- * within the size limits, those files have type hints, and the gate passes. By
- * default it runs at the repository root with `format:check`, `lint`, and the
- * remote's default branch as $BASE; an optional `dovindustries.json` overrides
- * those for subfolders or custom scripts. A commit line
- * `Large-change: <reason>` skips the change-size limit.
+ * within the size limits, those files have type hints and add no circular
+ * import, and the gate passes. By default it runs at the repository root with
+ * `format:check`, `lint`, and the remote's default branch as $BASE; an optional
+ * `dovindustries.json` overrides those for subfolders or custom scripts. A
+ * commit line `Large-change: <reason>` skips the change-size limit.
  *
  * Two callers:
  * - Git's pre-push hook runs it with `--git`, for every push from any agent or
@@ -167,6 +167,7 @@ function pushChecks(settings, { projectDir, workDir, base, sizeBase, sizeExempt 
     ...(sizeExempt ? [] : [changeSize]),
     { name: "Python file size", args: ["file-size", "--base", base], cwd: projectDir },
     { name: "Python type hints", args: ["type-hints", "--base", base], cwd: projectDir },
+    { name: "Python imports", args: ["import-cycles", "--base", base], cwd: projectDir },
     { name: "gate", args: ["gate", ...options], cwd: workDir },
   ];
 }

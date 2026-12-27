@@ -31,7 +31,7 @@ describe("gate before push: which commands are pushes", () => {
 });
 
 /** Every check a push runs, in order. */
-const CHECKS = ["--check", "change-size", "file-size", "type-hints", "gate"];
+const CHECKS = ["--check", "change-size", "file-size", "type-hints", "import-cycles", "gate"];
 /** Which checks ran. */
 const ran = ({ runs }) => runs.map(({ args }) => args[0]);
 
@@ -107,6 +107,7 @@ describe("gate before push: running the push checks", () => {
         ["root", "change-size", "--base", sha],
         ["root", "file-size", "--base", sha],
         ["root", "type-hints", "--base", sha],
+        ["root", "import-cycles", "--base", sha],
         ["frontend", "gate", "--format", `format:changed ${sha}`, "--lint", `lint:changed ${sha}`],
       ],
     );

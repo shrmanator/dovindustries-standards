@@ -24,7 +24,8 @@ function changedPythonFiles(base) {
  * A command that takes `--base <ref>` and fails with what `check` finds wrong
  * in the Python files changed since.
  *
- * @param {{ usage: string, passed: string, check: (paths: string[]) => string[] }} command
+ * @param {{ usage: string, passed: string,
+ *   check: (paths: string[], base: string) => string[] }} command
  * @returns {(args: string[]) => { status: number, stdout?: string, stderr?: string }}
  */
 export function changedPythonCommand({ usage, passed, check }) {
@@ -35,7 +36,7 @@ export function changedPythonCommand({ usage, passed, check }) {
     }
     const changed = changedPythonFiles(args[1]);
     if (changed.error !== undefined) return { status: 1, stderr: `${changed.error}\n` };
-    const problems = check(changed.paths);
+    const problems = check(changed.paths, args[1]);
     if (problems.length) return { status: 1, stderr: `${problems.join("\n")}\n` };
     return { status: 0, stdout: passed };
   };

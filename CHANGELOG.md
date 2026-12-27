@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0
+
+- No new circular imports in Python, as in TypeScript. The push check has a new
+  step, `import-cycles`, that fails when the change adds an import that leads
+  back to its own file, and shows the way round. One inside a function counts,
+  since that only hides the circle; one under `if TYPE_CHECKING:` doesn't.
+- Circles that were there before block nothing. Breaking one up is a change of
+  its own.
+- To accept one, leave a file in it out with `exclude` under `[analyze]` in the
+  project's Ruff config, and say why in a comment.
+- It needs a Ruff that can tell typing imports apart. With an older one the
+  check fails and says to update it.
+
 ## 0.18.0
 
 - Python functions need type hints. The push check has a new step,

@@ -12,6 +12,14 @@ describe("fix hints", () => {
     assert.match(fixHints(eslint), /no-explicit-any: Give it a real type/);
     assert.match(fixHints(ruff), /T201: Remove the debug print, or use the logging module/);
     assert.match(fixHints("app.py:1:5: ANN201 Missing return type"), /ANN201: .*not Any/);
+    assert.match(
+      fixHints("dovindustries-standards import-cycles: new circular import: a.py -> b.py -> a.py"),
+      /new circular import: .*third module.*TYPE_CHECKING/,
+    );
+  });
+
+  test("doesn't talk of circles when the check for them couldn't run", () => {
+    assert.equal(fixHints("dovindustries-standards import-cycles: could not run Ruff: x"), "");
   });
 
   test("for complexity, asks for a split by job, not one that only lowers the number", () => {

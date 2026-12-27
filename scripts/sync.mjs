@@ -33,6 +33,7 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards change-size --base <ref> [--max <lines>]
        dovindustries-standards file-size --base <ref>
        dovindustries-standards type-hints --base <ref>
+       dovindustries-standards import-cycles --base <ref>
 
   Puts the dovindustries standards into <project-dir> (default: the current
   folder): the rules into AGENTS.md, the checklists and hooks into
@@ -48,8 +49,8 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   setup     Sync, then add what the project's gate is missing.
   update    Install the newest release from GitHub, then sync from it.
 
-  Run setup, update, gate, change-size, file-size or type-hints with --help for
-  details.
+  Run setup, update, gate, change-size, file-size, type-hints or import-cycles
+  with --help for details.
 `;
 
 /**

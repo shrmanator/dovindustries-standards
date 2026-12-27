@@ -65,6 +65,8 @@ others when a change touches their area.
 - No dead code, duplicated logic, vague names, circular imports, or
   abstractions nobody needs yet. Lint catches some of these; check the rest
   when you re-read the diff.
+- Moving an import inside a function doesn't break a circle, it hides it. Move
+  what both files need into a third one.
 
 ### Quality gate
 

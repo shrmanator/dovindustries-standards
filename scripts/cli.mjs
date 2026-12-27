@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { runChangeSize } from "./change-size.mjs";
 import { runFileSize } from "./file-size.mjs";
+import { runImportCycles } from "./import-cycles.mjs";
 import { runGate } from "./run-gate.mjs";
 import { runSetup } from "./setup.mjs";
 import { fail, runSync } from "./sync.mjs";
@@ -13,6 +14,7 @@ const CHECKS = new Map([
   ["change-size", runChangeSize],
   ["file-size", runFileSize],
   ["type-hints", runTypeHints],
+  ["import-cycles", runImportCycles],
   ["gate", runGate],
 ]);
 const [command, ...rest] = process.argv.slice(2);
@@ -31,8 +33,8 @@ if (runCheck) {
   // A word that is no folder here, such as "updat", is a mistyped command.
   fail(
     `unknown command "${command}". The commands are setup, update, gate, change-size,` +
-      " file-size and type-hints; with no command, it syncs the project. Run it with --help" +
-      " for details.",
+      " file-size, type-hints and import-cycles; with no command, it syncs the project." +
+      " Run it with --help for details.",
   );
 } else {
   runSync(process.argv.slice(2));
