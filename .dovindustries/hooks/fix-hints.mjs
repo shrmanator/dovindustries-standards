@@ -15,6 +15,8 @@ const NO_DEBUG_OUTPUT =
   "Remove the debug output, or use the project's logger. console.warn and console.error are allowed.";
 const IMPORT_CYCLE =
   "These modules import each other. Move what both need into a third module that both import.";
+const TYPE_HINT =
+  "Give it the real type, not Any. For a value the function only passes on, use object.";
 const DELETE_UNUSED = "Delete it. If it has to stay, start its name with an underscore.";
 const EXPLAIN_SILENCED =
   "Fix the problem instead. If it truly can't be fixed, name the check and write the reason next to it.";
@@ -46,6 +48,9 @@ const HINTS = [
   ["PGH003", EXPLAIN_SILENCED],
   ["PGH004", EXPLAIN_SILENCED],
   ["RUF100", "Delete the noqa comment: it no longer silences anything."],
+  ["ANN001", TYPE_HINT],
+  ["ANN201", TYPE_HINT],
+  ["ANN202", TYPE_HINT],
   ["BLE001", "Catch only the errors you expect and can handle; let the rest reach the caller."],
   ["S110", "Handle the error, or let it reach the caller. Don't swallow it silently."],
 ];

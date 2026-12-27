@@ -240,6 +240,22 @@ describe("lint-on-write hook: Python", () => {
     assert.equal(afterWrite(ruffProject(), "padded.py", padded).status, 0);
   });
 
+  test(
+    "asks for type hints as a file is written, but not in tests",
+    { skip: !hasRuff && "no Ruff" },
+    () => {
+      const project = ruffProject();
+      const untyped = "def double(x):\n    return x * 2\n";
+
+      const result = afterWrite(project, "app.py", untyped);
+
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /ANN001/);
+      assert.match(result.stderr, /How to fix:\n- ANN001: /);
+      assert.equal(afterWrite(project, "test_app.py", untyped).status, 0);
+    },
+  );
+
   test("reports Ruff problems and never edits the file", { skip: !hasRuff && "no Ruff" }, () => {
     const project = ruffProject();
     const code = 'import json\nprint("x")\n';

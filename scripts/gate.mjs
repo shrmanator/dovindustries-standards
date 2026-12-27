@@ -5,6 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { hasRuffConfig } from "../hooks/nearest-config.mjs";
 import { isJavascriptProject, isPythonProject, readIfExists } from "./standards.mjs";
 import { strictProblems } from "./strict-typescript.mjs";
 
@@ -12,7 +13,6 @@ import { strictProblems } from "./strict-typescript.mjs";
 export const GATE_SCRIPTS = ["format:check", "lint", "test"];
 export const TYPECHECK_SCRIPT = "typecheck";
 
-const RUFF_CONFIGS = ["ruff.toml", ".ruff.toml"];
 const MYPY_FILES = ["mypy.ini", ".mypy.ini"];
 const CHECKS_UNTYPED = /^\s*(check_untyped_defs|strict)\s*=\s*(true|True)\b/m;
 const TEST_MARKERS = ["tests", "test", "conftest.py"];
@@ -104,11 +104,6 @@ export const hasPytestConfig = (projectDir) =>
   existsSync(join(projectDir, "pytest.ini")) ||
   readIfExists(join(projectDir, "pyproject.toml")).includes("[tool.pytest") ||
   readIfExists(join(projectDir, "setup.cfg")).includes("[tool:pytest]");
-
-/** @param {string} projectDir */
-export const hasRuffConfig = (projectDir) =>
-  RUFF_CONFIGS.some((name) => existsSync(join(projectDir, name))) ||
-  readIfExists(join(projectDir, "pyproject.toml")).includes("[tool.ruff");
 
 /** @param {string} projectDir */
 function pythonProblems(projectDir) {

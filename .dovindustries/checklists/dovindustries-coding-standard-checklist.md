@@ -7,6 +7,7 @@ Use this as a PR checklist for any dovindustries project. It holds lasting princ
 ## 0) Project Configuration
 
 - [ ] TypeScript strict mode enabled; no implicit `any`
+- [ ] Type hints on every Python function; no `Any` where the real type is known
 - [ ] `noUncheckedIndexedAccess` enabled in tsconfig
 - [ ] Linting and formatting enforced (no warnings on main branches)
 - [ ] Type assertions (`as`) require justification comments

@@ -40,6 +40,10 @@ select = [
 # code at 100 and leaves long strings and comments alone.
 ignore = ["E501"]
 
+# Type hints have a check of their own, `type-hints`, for the files a change
+# touches. Without this, RUF100 would call a `noqa` for one of them unused.
+external = ["ANN"]
+
 [lint.mccabe]
 max-complexity = 10
 

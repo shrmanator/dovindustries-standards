@@ -30,6 +30,11 @@ describe("gate before push: which commands are pushes", () => {
   });
 });
 
+/** Every check a push runs, in order. */
+const CHECKS = ["--check", "change-size", "file-size", "type-hints", "gate"];
+/** Which checks ran. */
+const ran = ({ runs }) => runs.map(({ args }) => args[0]);
+
 describe("gate before push: reading its settings", () => {
   test("reads the folder and scripts from dovindustries.json", () => {
     assert.deepEqual(gateSettings(project()), {
@@ -54,7 +59,7 @@ describe("gate before push: reading its settings", () => {
 
     const result = hook(dir, "git push");
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.runs.length, 4);
+    assert.deepEqual(ran(result), CHECKS);
   });
 
   test("blocks a workingDirectory outside the repository", () => {
@@ -101,13 +106,14 @@ describe("gate before push: running the push checks", () => {
         ["root", "--check"],
         ["root", "change-size", "--base", sha],
         ["root", "file-size", "--base", sha],
+        ["root", "type-hints", "--base", sha],
         ["frontend", "gate", "--format", `format:changed ${sha}`, "--lint", `lint:changed ${sha}`],
       ],
     );
   });
 
   test("blocks the push when any check fails, and says what failed", () => {
-    for (const failing of ["gate", "change-size", "--check", "file-size"]) {
+    for (const failing of CHECKS) {
       const result = hook(project(), "git push", { fail: failing });
 
       assert.equal(result.status, 2, failing);
@@ -135,7 +141,7 @@ describe("gate before push: running the push checks", () => {
   test("runs every check even after one fails, so one push shows all there is to fix", () => {
     const result = hook(project(), "git push", { fail: "change-size gate" });
 
-    assert.equal(result.runs.length, 4);
+    assert.deepEqual(ran(result), CHECKS);
     assert.match(result.stderr, /--- change size ---[\s\S]*--- gate ---/);
   });
 });
@@ -144,11 +150,15 @@ describe("gate before push: what the change is measured against", () => {
   /** @param {string} dir @param {string} ref */
   const sha = (dir, ref) =>
     spawnSync("git", ["rev-parse", ref], { cwd: dir, encoding: "utf8" }).stdout.trim();
-  /** Each check's base, and the $BASE the gate's scripts got. @param {string} dir */
-  const bases = (dir) => {
+  /** The one base every check got, as did the $BASE in the gate's scripts. @param {string} dir */
+  const base = (dir) => {
     const { status, stderr, runs } = hook(dir, "git push");
     assert.equal(status, 0, stderr);
-    return runs.slice(1).map(({ args }) => (args[0] === "gate" ? args[2].split(" ")[1] : args[2]));
+    const given = runs
+      .slice(1)
+      .map(({ args }) => (args[0] === "gate" ? args[2].split(" ")[1] : args[2]));
+    assert.equal(new Set(given).size, 1, "every check measures the same change");
+    return given[0];
   };
 
   test("a branch several commits past main is measured from where it left main", () => {
@@ -157,7 +167,7 @@ describe("gate before push: what the change is measured against", () => {
     git(dir, "commit", "-q", "--allow-empty", "-m", "second");
     git(dir, "commit", "-q", "--allow-empty", "-m", "third");
 
-    assert.deepEqual(bases(dir), [start, start, start]);
+    assert.equal(base(dir), start);
   });
 
   test("without the remote's branch, the last commit is measured, by its id", () => {
@@ -165,7 +175,7 @@ describe("gate before push: what the change is measured against", () => {
     git(dir, "update-ref", "-d", "refs/remotes/origin/main");
     const previous = sha(dir, "HEAD~1");
 
-    assert.deepEqual(bases(dir), [previous, previous, previous]);
+    assert.equal(base(dir), previous);
   });
 
   test("a repository's first commit can be pushed: nothing before it is compared", () => {
@@ -176,7 +186,7 @@ describe("gate before push: what the change is measured against", () => {
     git(dir, "commit", "-qm", "first");
     const head = sha(dir, "HEAD");
 
-    assert.deepEqual(bases(dir), [head, head, head]);
+    assert.equal(base(dir), head);
   });
 });
 
@@ -189,8 +199,10 @@ describe("gate before push: the large-change escape", () => {
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /change size not checked\. Large-change: mechanical rename/);
-    assert.ok(!result.runs.some(({ args }) => args[0] === "change-size"));
-    assert.equal(result.runs.length, 3);
+    assert.deepEqual(
+      ran(result),
+      CHECKS.filter((check) => check !== "change-size"),
+    );
   });
 
   test("doesn't skip the size limit for a Large-change line with no reason", () => {
@@ -245,7 +257,7 @@ describe("gate before push: where the standards' command comes from", () => {
     const result = hook(dir, "git push");
 
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.runs.length, 4);
+    assert.deepEqual(ran(result), CHECKS);
   });
 
   test("says so, rather than staying silent, where there is no gate to run", () => {

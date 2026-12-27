@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0
+
+- Python functions need type hints. The push check has a new step,
+  `type-hints`, that fails when a function in a Python file the change adds or
+  edits has a parameter or a result without one, and the write hook says so as
+  the file is written. Tests are left out, and a function that returns nothing
+  needn't say so.
+- Old files block nothing until someone edits them, as with the other limits.
+  Expect to add type hints to the ones you touch.
+- To leave out more, ignore `ANN` for a folder in the project's Ruff config, or
+  add a `noqa` that names the rule and says why.
+
 ## 0.17.0
 
 - The gate refuses a TypeScript project that isn't strict: one that turns

@@ -78,6 +78,9 @@ others when a change touches their area.
   lint, pyright or mypy covers types (mypy set to check functions without type
   hints too), and pytest runs the tests. The standards' `gate` refuses to run
   while one is missing.
+- Every Python function outside the tests has type hints: real types, not
+  `Any` to get past the check. The push check covers the files a change
+  touches.
 - Run the gate before saying you are done; the standards' `gate` command runs
   all four checks. Never claim a check passed unless you ran it and saw it
   pass.

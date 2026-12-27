@@ -99,3 +99,13 @@ test("enforces a boundary outside its folder only", { skip }, () => {
   assert.deepEqual(ruffCodes(project, "app/pages/home.py", code), ["TID251"]);
   assert.deepEqual(ruffCodes(project, "app/db/client.py", code), []);
 });
+
+test(
+  "a noqa for a missing type hint counts as used, though another check needs it",
+  { skip },
+  () => {
+    const source =
+      "def load(path):  # noqa: ANN001, ANN201  the vendor passes anything\n    return path\n";
+    assert.deepEqual(ruffCodes(pythonProject(), "vendor.py", source), []);
+  },
+);

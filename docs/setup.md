@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.17.0 setup
+   npx github:shrmanator/dovindustries-standards#v0.18.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -61,7 +61,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.17.0 update
+npx github:shrmanator/dovindustries-standards#v0.18.0 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +71,7 @@ npx github:shrmanator/dovindustries-standards#v0.17.0 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.17.0
+npx github:shrmanator/dovindustries-standards#v0.18.0
 ```
 
 This puts:
@@ -87,7 +87,7 @@ This puts:
 - **A git pre-push hook in this clone**, which runs every check before every
   push, from any agent or person, and refuses the push when one fails: the
   standards are up to date, the change and its Python files are within the
-  size limits, and the gate passes. A commit line `Large-change: <reason>`
+  size limits, those files have type hints, and the gate passes. A commit line `Large-change: <reason>`
   skips the change-size limit for the push that brings it; later pushes of
   the branch count only what is new since. The checks run on the files
   checked out, so the hook refuses a push of another branch, and lets a push
@@ -116,7 +116,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.17.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.18.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:
@@ -229,6 +229,11 @@ On every push, the hook runs in order:
   `Large-change: <reason>` line in a commit message to skip it.
 - `file-size`: fails if a Python file the change adds or edits is over 400
   lines of code. Ruff has no rule for file length.
+- `type-hints`: fails if a function in a Python file the change adds or edits
+  lacks type hints. Tests are left out, and a function that returns nothing
+  needn't say so. To leave out more, such as generated code, add
+  `"app/gen/**" = ["ANN"]` to `[lint.per-file-ignores]` in the project's Ruff
+  config, or a `noqa` that names the rule and says why.
 - `gate`: the project's format check, type check, lint and tests. It refuses
   to run while one is missing, and every check runs even after one fails. Run
   it on its own too: `npx --no dovindustries-standards gate`. Python checks run
