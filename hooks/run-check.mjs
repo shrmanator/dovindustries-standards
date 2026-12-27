@@ -42,8 +42,9 @@ const active = new Set();
 let armed = false;
 
 /**
- * Whether the process group at `pid` still has a live member. A missing one
- * throws, which is how "gone" is told from "alive" here.
+ * Whether the process group at `pid` still has a running member. A finished
+ * process stays listed until its parent collects it, which this one can't do
+ * while it waits here, so a group of only finished processes is not alive.
  *
  * @param {number} pid
  * @returns {boolean}
@@ -51,10 +52,15 @@ let armed = false;
 export function groupAlive(pid) {
   try {
     process.kill(-pid, 0);
-    return true;
   } catch {
-    return false;
+    return false; // No such group.
   }
+  const listed = spawnSync("ps", ["-A", "-o", "pgid=", "-o", "stat="], { encoding: "utf8" });
+  if (listed.status !== 0) return true;
+  return listed.stdout.split("\n").some((line) => {
+    const [group, state] = line.trim().split(/\s+/);
+    return Number(group) === pid && !state?.startsWith("Z");
+  });
 }
 
 /**

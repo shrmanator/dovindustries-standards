@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.10
+
+- Stopping the push check stops it at once on Linux and macOS. It took a check
+  that had already ended for one still running, waited four seconds for it, and
+  reported that it would not stop.
+- The test for this starts its check the way the hook does. Before, it could
+  pass only on Windows.
+
 ## 0.16.9
 
 - From Claude Code, the push check also treats any mention of `hooksPath`,

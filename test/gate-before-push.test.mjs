@@ -414,7 +414,11 @@ setTimeout(() => {}, 15000);`;
   test("killTree ends the process and its child tree", async () => {
     const { killTree } = await import("../hooks/run-check.mjs");
 
-    const parent = spawn(process.execPath, ["-e", TREE], { stdio: ["ignore", "pipe", "ignore"] });
+    // Started the way runCheck starts a check: its own process group on POSIX.
+    const parent = spawn(process.execPath, ["-e", TREE], {
+      stdio: ["ignore", "pipe", "ignore"],
+      detached: process.platform !== "win32",
+    });
     const grandchild = await new Promise((resolve) => {
       parent.stdout.once("data", (chunk) => resolve(Number(String(chunk).trim())));
     });
