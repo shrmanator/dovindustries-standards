@@ -104,6 +104,8 @@ others when a change touches their area.
   skipped test or ignore marker needs its reason written next to it, and each
   one added goes in the final report. Lint enforces the reason; a skipped test
   without one fails, and a focused test (`.only`) always fails.
+- Never skip the push check, with `--no-verify` or any other way. If you can't
+  fix what it reports, stop and say so.
 
 ### Small changes
 

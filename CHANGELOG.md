@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1
+
+- The rules tell agents never to skip the push check, with `--no-verify` or any
+  other way, and to stop and say so when they can't fix what it reports. Only
+  Claude Code has a second check that catches a skipped push.
+
 ## 0.19.0
 
 - No new circular imports in Python, as in TypeScript. The push check has a new
