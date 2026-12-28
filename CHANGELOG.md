@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.3
+
+- `setup` installs its tools in a new Next.js project that uses npm. Such a
+  project can list older Node types than Vitest accepts, and npm then refused
+  to install any of the tools, the standards included. When npm refuses for
+  that reason, `setup` now moves `@types/node` to the version of Node in use,
+  and says so. pnpm and yarn only warn about it, so nothing changes there.
+
 ## 0.19.2
 
 - npm installs the standards in a project with Next.js's ESLint setup. That

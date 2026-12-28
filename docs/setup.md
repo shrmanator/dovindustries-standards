@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.19.2 setup
+   npx github:shrmanator/dovindustries-standards#v0.19.3 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -33,9 +33,11 @@ The [README](../README.md) has the short version. This is the whole of it: what
   stays the Python gate.
 
 The project owns these files, so `setup` only adds: a script, table or line
-that is there is never changed. An existing ESLint config is code, so `setup`
-gives the lines to add instead of editing it. Running `setup` again changes
-nothing, so it is safe on an existing project too.
+that is there is never changed. The one exception is the version of
+`@types/node`: if npm refuses the tools because it is too old for them, `setup`
+moves it to the version of Node you are running, and says so. An existing
+ESLint config is code, so `setup` gives the lines to add instead of editing it.
+Running `setup` again changes nothing, so it is safe on an existing project too.
 
 `setup` stops before changing a file that has edits git has not committed, so
 `git restore` and `git clean` can always undo it.
@@ -61,7 +63,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.19.2 update
+npx github:shrmanator/dovindustries-standards#v0.19.3 update
 ```
 
 ## An existing project, by hand
@@ -71,7 +73,7 @@ npx github:shrmanator/dovindustries-standards#v0.19.2 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.19.2
+npx github:shrmanator/dovindustries-standards#v0.19.3
 ```
 
 This puts:
@@ -117,7 +119,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.19.2 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.19.3 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:

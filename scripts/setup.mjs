@@ -3,8 +3,9 @@
  *
  * Sync owns `.dovindustries/` and may overwrite it. Setup touches files the
  * project owns, so it only adds what is missing and never changes what is
- * there; running it again changes nothing. It works out every change before
- * writing any, so a file it can't read leaves the project as it was.
+ * there, except Node types too old for the tools; running it again changes
+ * nothing. It works out every change before writing any, so a file it can't
+ * read leaves the project as it was.
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -41,9 +42,18 @@ function plan(projectDir) {
   };
 }
 
+/** The types of the Node in use, whose major version they share. */
+const NODE_TYPES = `@types/node@${process.versions.node.split(".")[0]}`;
+/** What npm says when a tool needs newer Node types than the project's dev dependency. */
+const OLD_NODE_TYPES = /\bdev @types\/node@.* from the root project/;
+
 /**
  * Runs the install, showing a spinner while it works; returns what to report:
  * a line saying it is done, or a "Next" item with the command to run again.
+ *
+ * npm installs nothing when the project's Node types are too old for one of
+ * the tools, as a new Next.js project's can be. It then runs once more, moving
+ * them to the Node in use.
  *
  * @param {string[]} command Such as ["pnpm", "add", "-D", "prettier"].
  * @param {string} projectDir
@@ -52,7 +62,14 @@ function plan(projectDir) {
 export async function install(command, projectDir) {
   const tools = command.slice(command.indexOf("-D") + 1).join(", ");
   const result = await withSpinner(`Installing ${tools}`, () => runQuietly(command, projectDir));
-  if (result.status === 0) return { done: `Installed ${tools}` };
+  const moved = command.includes(NODE_TYPES);
+  if (result.status === 0) {
+    const why = moved ? " (the project's Node types were too old for the rest)" : "";
+    return { done: `Installed ${tools}${why}` };
+  }
+  if (!moved && OLD_NODE_TYPES.test(result.output)) {
+    return install([...command, NODE_TYPES], projectDir);
+  }
   return {
     todo: `Install the tools: ${command.join(" ")} (it failed: ${lastLines(result.output)})`,
   };
@@ -174,8 +191,9 @@ const HELP = `Usage: dovindustries-standards setup [project-dir]
   package.json scripts and .prettierignore lines, or pyproject.toml tables and
   requirements-dev.txt lines, and installs the tools the gate needs with the
   project's package manager. With no ESLint config, it asks whether to add one
-  with the shared rules. It never changes what is already there, and lists what
-  is left to do by hand. Running it again changes nothing.
+  with the shared rules. It never changes what is already there, except an
+  @types/node that npm finds too old for the tools, and lists what is left to do
+  by hand. Running it again changes nothing.
 
   It stops before changing a file that has edits git has not committed, so
   git can undo everything it does.
