@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.2
+
+- npm installs the standards in a project with Next.js's ESLint setup. That
+  setup brings an older import resolver, and npm refused to install over the
+  version the standards named for it, though they need it only as an option.
+  They no longer name a version for any of the three ESLint plugins. pnpm still
+  links the project's own copies.
+
 ## 0.19.1
 
 - The rules tell agents never to skip the push check, with `--no-verify` or any

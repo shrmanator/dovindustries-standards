@@ -1,6 +1,6 @@
 {
   "name": "@dovindustries/standards",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "description": "Shared coding standards and automatic checks for dovindustries projects",
   "type": "module",
   "exports": {
@@ -22,10 +22,7 @@
     "typecheck": "tsc -p . && tsc -p test"
   },
   "peerDependencies": {
-    "eslint": ">=9",
-    "eslint-import-resolver-typescript": ">=4",
-    "eslint-plugin-import-x": ">=4",
-    "typescript-eslint": ">=8"
+    "eslint": ">=9"
   },
   "peerDependenciesMeta": {
     "eslint-import-resolver-typescript": {
