@@ -31,7 +31,15 @@ describe("gate before push: which commands are pushes", () => {
 });
 
 /** Every check a push runs, in order. */
-const CHECKS = ["--check", "change-size", "file-size", "type-hints", "import-cycles", "gate"];
+const CHECKS = [
+  "--check",
+  "change-size",
+  "change-note",
+  "file-size",
+  "type-hints",
+  "import-cycles",
+  "gate",
+];
 /** Which checks ran. */
 const ran = ({ runs }) => runs.map(({ args }) => args[0]);
 
@@ -105,6 +113,7 @@ describe("gate before push: running the push checks", () => {
       [
         ["root", "--check"],
         ["root", "change-size", "--base", sha],
+        ["root", "change-note", "--base", sha],
         ["root", "file-size", "--base", sha],
         ["root", "type-hints", "--base", sha],
         ["root", "import-cycles", "--base", sha],
@@ -192,17 +201,17 @@ describe("gate before push: what the change is measured against", () => {
 });
 
 describe("gate before push: the large-change escape", () => {
-  test("skips only the change-size limit for a commit that gives a reason", () => {
+  test("skips only the size limit and the note for a commit that gives a reason", () => {
     const dir = project();
     git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
 
-    const result = hook(dir, "git push", { fail: "change-size" });
+    const result = hook(dir, "git push", { fail: "change-size change-note" });
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /change size not checked\. Large-change: mechanical rename/);
     assert.deepEqual(
       ran(result),
-      CHECKS.filter((check) => check !== "change-size"),
+      CHECKS.filter((check) => !["change-size", "change-note"].includes(check)),
     );
   });
 

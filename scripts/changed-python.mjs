@@ -1,9 +1,10 @@
 /**
- * What the commands that check a change's Python files share: their one
- * argument, and which files the change adds or edits. Only those are checked,
- * so an old file blocks nothing until someone edits it.
+ * What the commands that check a change's Python files share: which files the
+ * change adds or edits. Only those are checked, so an old file blocks nothing
+ * until someone edits it.
  */
 import { spawnSync } from "node:child_process";
+import { baseCommand } from "./base-command.mjs";
 
 /**
  * Python files added, edited or renamed between `base` and HEAD.
@@ -26,18 +27,15 @@ function changedPythonFiles(base) {
  *
  * @param {{ usage: string, passed: string,
  *   check: (paths: string[], base: string) => string[] }} command
- * @returns {(args: string[]) => { status: number, stdout?: string, stderr?: string }}
  */
-export function changedPythonCommand({ usage, passed, check }) {
-  return (args) => {
-    if (args[0] === "--help") return { status: 0, stdout: usage };
-    if (args.length !== 2 || args[0] !== "--base" || args[1].startsWith("--")) {
-      return { status: 1, stderr: `expected --base <ref>\n\n${usage}` };
-    }
-    const changed = changedPythonFiles(args[1]);
-    if (changed.error !== undefined) return { status: 1, stderr: `${changed.error}\n` };
-    const problems = check(changed.paths, args[1]);
-    if (problems.length) return { status: 1, stderr: `${problems.join("\n")}\n` };
-    return { status: 0, stdout: passed };
-  };
-}
+export const changedPythonCommand = ({ usage, passed, check }) =>
+  baseCommand({
+    usage,
+    run: (base) => {
+      const changed = changedPythonFiles(base);
+      if (changed.error !== undefined) return { status: 1, stderr: `${changed.error}\n` };
+      const problems = check(changed.paths, base);
+      if (problems.length) return { status: 1, stderr: `${problems.join("\n")}\n` };
+      return { status: 0, stdout: passed };
+    },
+  });

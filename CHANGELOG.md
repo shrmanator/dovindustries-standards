@@ -8,6 +8,10 @@
   and `update` now add a `prepare` script to the `package.json` that installs
   the standards, which gives a clone its push check as soon as its packages
   are installed. The push check fails while that script is missing.
+- **A change over 400 lines needs its architecture note.** The note was only
+  a written rule, and most big changes went out without it. The push check now
+  looks for its four parts in the change's commit messages, or for a
+  `Large-change: <reason>` line. `change-note` runs it by hand.
 
 ## 0.19.3
 

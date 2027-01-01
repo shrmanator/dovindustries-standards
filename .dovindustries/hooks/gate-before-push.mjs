@@ -2,11 +2,12 @@
 /**
  * Runs every standards check before a push, and blocks the push when one
  * fails: the standards are up to date, the change and its Python files are
- * within the size limits, those files have type hints and add no circular
- * import, and the gate passes. By default it runs at the repository root with
- * `format:check`, `lint`, and the remote's default branch as $BASE; an optional
- * `dovindustries.json` overrides those for subfolders or custom scripts. A
- * commit line `Large-change: <reason>` skips the change-size limit.
+ * within the size limits, a big change has its architecture note, the Python
+ * files have type hints and add no circular import, and the gate passes. By
+ * default it runs at the repository root with `format:check`, `lint`, and the
+ * remote's default branch as $BASE; an optional `dovindustries.json` overrides
+ * those for subfolders or custom scripts. A commit line
+ * `Large-change: <reason>` skips the size limit and the note.
  *
  * Two callers:
  * - Git's pre-push hook runs it with `--git`, for every push from any agent or
@@ -22,6 +23,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { reasonToSkip } from "./commit-reasons.mjs";
 import { fixHints } from "./fix-hints.mjs";
 import {
   gateSettings,
@@ -106,42 +108,27 @@ const gitNotice = (message) => {
 };
 
 /**
- * The reason a commit in `from..to` gives for a change over the size limit;
- * null when none does.
+ * The checks on the size of the change, unless a commit gives a reason to skip
+ * them.
  *
  * @param {string} projectDir
- * @param {string} from
- * @param {string} [to]
+ * @param {{ base: string, pushedBefore: string | null }} push
+ * @param {Notice} notice
+ * @returns {Check[]}
  */
-function largeChangeReason(projectDir, from, to = "HEAD") {
-  const log = git(projectDir, ["log", "--format=%B", `${from}..${to}`]);
-  return log.stdout?.match(/^Large-change:[ \t]*(\S.*)$/m)?.[1] ?? null;
-}
-
-/** @param {string} projectDir @param {string} older @param {string} newer */
-const isAncestor = (projectDir, older, newer) =>
-  git(projectDir, ["merge-base", "--is-ancestor", older, newer]).status === 0;
-
-/**
- * What the size limit measures. A Large-change line covers the push that
- * brings it: on later pushes of the branch, the new work since the remote's
- * copy is measured, so the line can't excuse whatever comes after it.
- *
- * @param {string} projectDir
- * @param {string} base Where the branch left the default branch.
- * @param {string | null} pushedBefore The branch's commit on the remote.
- * @returns {{ reason: string | null, sizeBase: string, since: string | null }}
- */
-function sizeLimit(projectDir, base, pushedBefore) {
-  const since =
-    pushedBefore &&
-    isAncestor(projectDir, base, pushedBefore) &&
-    isAncestor(projectDir, pushedBefore, "HEAD")
-      ? pushedBefore
-      : null;
-  const reason = largeChangeReason(projectDir, since ?? base);
-  const earlier = since && !reason ? largeChangeReason(projectDir, base, since) : null;
-  return { reason, sizeBase: earlier && since ? since : base, since: earlier };
+function sizeChecks(projectDir, push, notice) {
+  const { reason, base } = reasonToSkip(projectDir, "Large-change", push);
+  if (reason) {
+    notice(`dovindustries: change size not checked. Large-change: ${reason}`);
+    return [];
+  }
+  if (base !== push.base) {
+    notice("dovindustries: change size counts only what is new since the last push.");
+  }
+  return [
+    { name: "change size", args: ["change-size", "--base", base], cwd: projectDir },
+    { name: "architecture note", args: ["change-note", "--base", base], cwd: projectDir },
+  ];
 }
 
 /**
@@ -149,22 +136,16 @@ function sizeLimit(projectDir, base, pushedBefore) {
  * app's folder.
  *
  * @param {GateSettings} settings
- * @param {{ projectDir: string, workDir: string, base: string, sizeBase: string,
- *   sizeExempt: boolean }} where
+ * @param {{ projectDir: string, workDir: string, base: string, changeChecks: Check[] }} where
  * @returns {Check[]}
  */
-function pushChecks(settings, { projectDir, workDir, base, sizeBase, sizeExempt }) {
+function pushChecks(settings, { projectDir, workDir, base, changeChecks }) {
   const options = ["--format", settings.format, "--lint", settings.lint].map((value) =>
     value.replaceAll("$BASE", base),
   );
-  const changeSize = {
-    name: "change size",
-    args: ["change-size", "--base", sizeBase],
-    cwd: projectDir,
-  };
   return [
     { name: "standards up to date", args: ["--check"], cwd: projectDir },
-    ...(sizeExempt ? [] : [changeSize]),
+    ...changeChecks,
     { name: "Python file size", args: ["file-size", "--base", base], cwd: projectDir },
     { name: "Python type hints", args: ["type-hints", "--base", base], cwd: projectDir },
     { name: "Python imports", args: ["import-cycles", "--base", base], cwd: projectDir },
@@ -241,11 +222,8 @@ export async function gateBeforePush(projectDir, notice, pushedBefore = null) {
   }
   const { settings, workDir, runner } = ready;
   const base = baseCommit(projectDir, settings.branch);
-  const { reason, sizeBase, since } = sizeLimit(projectDir, base, pushedBefore);
-  if (reason) notice(`dovindustries: change size not checked. Large-change: ${reason}`);
-  if (since) notice(`dovindustries: change size counts only what is new since the last push.`);
-  const sizeExempt = Boolean(reason);
-  const checks = pushChecks(settings, { projectDir, workDir, base, sizeBase, sizeExempt });
+  const changeChecks = sizeChecks(projectDir, { base, pushedBefore }, notice);
+  const checks = pushChecks(settings, { projectDir, workDir, base, changeChecks });
   const failures = [];
   for (const check of checks) {
     const result = await runCheck(runner, check);

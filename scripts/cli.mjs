@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** The `dovindustries-standards` command: sync by default, or a named command. */
 import { existsSync } from "node:fs";
+import { runChangeNote } from "./change-note.mjs";
 import { runChangeSize } from "./change-size.mjs";
 import { runFileSize } from "./file-size.mjs";
 import { runHook } from "./git-hook.mjs";
@@ -13,6 +14,7 @@ import { runUpdate } from "./update.mjs";
 
 const CHECKS = new Map([
   ["change-size", runChangeSize],
+  ["change-note", runChangeNote],
   ["file-size", runFileSize],
   ["type-hints", runTypeHints],
   ["import-cycles", runImportCycles],
@@ -36,7 +38,7 @@ if (runCheck) {
   // A word that is no folder here, such as "updat", is a mistyped command.
   fail(
     `unknown command "${command}". The commands are setup, update, hook, gate, change-size,` +
-      " file-size, type-hints and import-cycles; with no command, it syncs the project." +
+      " change-note, file-size, type-hints and import-cycles; with no command, it syncs the project." +
       " Run it with --help for details.",
   );
 } else {

@@ -112,12 +112,12 @@ others when a change touches their area.
 
 - One change does one thing. Don't mix a refactor, a feature and a fix.
 - Aim for under 400 changed lines, not counting lockfiles and generated files.
-  The push check fails a change over 1000; removed lines count a quarter, so
-  deleting dead code is never blocked. Split bigger work into a series of
-  changes that each leave the code working.
+  Over 400, the push check fails without the architecture note (see the final
+  report) in a commit message; over 1000, it fails even with it. Removed lines
+  count a quarter, so deleting dead code is never blocked. Split bigger work
+  into a series of changes that each leave the code working.
 - A change that can't be split, such as a mechanical rename, takes a
-  `Large-change: <reason>` line in its commit message, which skips the size
-  check.
+  `Large-change: <reason>` line in its commit message, which skips both.
 
 ### Review standard
 
@@ -141,8 +141,9 @@ others when a change touches their area.
 ### Final report
 
 When finishing a change, report what changed, the checks run, and anything
-skipped. For new features, new outside services, or changed boundaries, add an
-**architecture note**, a few plain lines each:
+skipped. For new features, new outside services, changed boundaries, or a
+change over 400 lines, add an **architecture note**, a few plain lines each.
+Put it in a commit message too, where the push check looks for it:
 
 - **How it fits:** which major parts talk to each other.
 - **Why this way:** the key decision, and what to edit if we swap it out.

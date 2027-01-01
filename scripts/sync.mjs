@@ -33,6 +33,7 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards hook
        dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
+       dovindustries-standards change-note --base <ref>
        dovindustries-standards file-size --base <ref>
        dovindustries-standards type-hints --base <ref>
        dovindustries-standards import-cycles --base <ref>
@@ -53,8 +54,8 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   update    Install the newest release from GitHub, then sync from it.
   hook      Give this clone its push check, as the "prepare" script does.
 
-  Run setup, update, gate, change-size, file-size, type-hints or import-cycles
-  with --help for details.
+  Run setup, update, gate, change-size, change-note, file-size, type-hints or
+  import-cycles with --help for details.
 `;
 
 /**

@@ -8,6 +8,8 @@ checks is known to be. So on every push, these standards ensure:
 - No unused code and no new circular imports; in TypeScript, `strict` on and no
   `any`; in Python, type hints on every function.
 - No silenced check without a written reason.
+- A change over 400 lines says how it fits, why it is built that way, what
+  could go wrong and how it was proven.
 - Format, types, lint and tests pass.
 
 What they can't check: naming, abstraction and design. Those take judgment, so
