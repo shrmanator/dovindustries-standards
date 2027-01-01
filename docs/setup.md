@@ -89,11 +89,11 @@ This puts:
 - **A git pre-push hook in this clone**, which runs every check before every
   push, from any agent or person, and refuses the push when one fails: the
   standards are up to date, the change and its Python files are within the
-  size limits, a change over 400 lines has its architecture note, the Python
-  files have type hints and add no circular import, and the gate passes. A
-  commit line `Large-change: <reason>` skips the change-size limit and the note
-  for the push that brings it; later pushes of the branch count only what is
-  new since. The checks run on the files
+  size limits, a change over 400 lines has its architecture note, new app code
+  has a test, the Python files have type hints and add no circular import, and
+  the gate passes. A commit line `Large-change: <reason>` skips the change-size
+  limit and the note, and `No-test: <reason>` the test, for the push that brings
+  it; later pushes of the branch count only what is new since. The checks run on the files
   checked out, so the hook refuses a push of another branch, and lets a push
   that only deletes branches or sends tags through unchecked. Sync leaves a
   pre-push hook of your own, or a hooks folder set with `core.hooksPath`, as it
@@ -242,6 +242,11 @@ On every push, the hook runs in order:
   `How it fits:`, `Why this way:`, `What could go wrong:` and
   `How we know it works:`. It sees that the note is there, not whether it is
   any good. `Large-change: <reason>` skips this too.
+- `change-tests`: fails if the change adds 100 or more lines of app code
+  (JavaScript, TypeScript or Python) and nothing to a test. Files marked
+  `linguist-generated`, type declarations (`.d.ts`) and removed lines aren't
+  counted. It sees that a test changed, not whether it tests the new code. Add
+  a `No-test: <reason>` line in a commit message to skip it.
 - `file-size`: fails if a Python file the change adds or edits is over 400
   lines of code. Ruff has no rule for file length.
 - `type-hints`: fails if a function in a Python file the change adds or edits

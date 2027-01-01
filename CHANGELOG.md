@@ -12,6 +12,9 @@
   a written rule, and most big changes went out without it. The push check now
   looks for its four parts in the change's commit messages, or for a
   `Large-change: <reason>` line. `change-note` runs it by hand.
+- **New app code needs a test.** The push check fails a change that adds 100 or
+  more lines of app code and nothing to a test, unless a commit message says
+  why in a `No-test: <reason>` line. `change-tests` runs it by hand.
 
 ## 0.19.3
 

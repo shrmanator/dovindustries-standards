@@ -35,6 +35,7 @@ const CHECKS = [
   "--check",
   "change-size",
   "change-note",
+  "change-tests",
   "file-size",
   "type-hints",
   "import-cycles",
@@ -114,6 +115,7 @@ describe("gate before push: running the push checks", () => {
         ["root", "--check"],
         ["root", "change-size", "--base", sha],
         ["root", "change-note", "--base", sha],
+        ["root", "change-tests", "--base", sha],
         ["root", "file-size", "--base", sha],
         ["root", "type-hints", "--base", sha],
         ["root", "import-cycles", "--base", sha],
@@ -200,7 +202,7 @@ describe("gate before push: what the change is measured against", () => {
   });
 });
 
-describe("gate before push: the large-change escape", () => {
+describe("gate before push: reasons in commit messages", () => {
   test("skips only the size limit and the note for a commit that gives a reason", () => {
     const dir = project();
     git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
@@ -215,11 +217,26 @@ describe("gate before push: the large-change escape", () => {
     );
   });
 
-  test("doesn't skip the size limit for a Large-change line with no reason", () => {
+  test("skips only the test check for a commit that says why there is no test", () => {
     const dir = project();
-    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change:");
+    git(dir, "commit", "-q", "--allow-empty", "-m", "Move the page\n\nNo-test: it only moved");
+
+    const result = hook(dir, "git push", { fail: "change-tests" });
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /new app code not checked\. No-test: it only moved/);
+    assert.deepEqual(
+      ran(result),
+      CHECKS.filter((check) => check !== "change-tests"),
+    );
+  });
+
+  test("skips nothing for a line with no reason", () => {
+    const dir = project();
+    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change:\nNo-test:");
 
     assert.equal(hook(dir, "git push", { fail: "change-size" }).status, 2);
+    assert.equal(hook(dir, "git push", { fail: "change-tests" }).status, 2);
   });
 
   test("runs nothing for a command that isn't a push", () => {

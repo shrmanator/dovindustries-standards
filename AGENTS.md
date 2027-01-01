@@ -94,6 +94,10 @@ others when a change touches their area.
 - Every Python function outside the tests has type hints: real types, not
   `Any` to get past the check. The push check covers the files a change
   touches.
+- New app code comes with a test that fails without it. The push check fails a
+  change that adds 100 or more lines of app code and nothing to a test. Where a
+  test could prove nothing, such as for code that only moved, say why in a
+  `No-test: <reason>` line in the commit message, which skips it.
 - Run the gate before saying you are done; the standards' `gate` command runs
   all four checks. Never claim a check passed unless you ran it and saw it
   pass.

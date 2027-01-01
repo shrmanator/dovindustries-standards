@@ -10,6 +10,7 @@ checks is known to be. So on every push, these standards ensure:
 - No silenced check without a written reason.
 - A change over 400 lines says how it fits, why it is built that way, what
   could go wrong and how it was proven.
+- New app code comes with a test, or a written reason why not.
 - Format, types, lint and tests pass.
 
 What they can't check: naming, abstraction and design. Those take judgment, so

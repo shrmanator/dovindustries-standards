@@ -93,26 +93,32 @@ describe("which push git's hook checks", () => {
   });
 });
 
-describe("a Large-change line covers only its own push", () => {
-  /** The base change-size gets, for a push whose remote copy is at `remote`. */
-  const sizeBase = (dir, remote) => {
+describe("a reason in a commit message covers only its own push", () => {
+  /** The base `check` gets, for a push whose remote copy is at `remote`. */
+  const baseFor = (check, dir, remote) => {
     rmSync(join(dir, "gate.log"), { force: true });
     const { runs } = gitHook(dir, [
       ["refs/heads/main", sha(dir, "HEAD"), "refs/heads/main", remote],
     ]);
-    return runs.find(({ args }) => args[0] === "change-size")?.args[2] ?? "not checked";
+    return runs.find(({ args }) => args[0] === check)?.args[2] ?? "not checked";
   };
 
-  test("later pushes of the branch measure what is new since the last one", () => {
-    const dir = project();
-    git(dir, "commit", "-q", "--allow-empty", "-m", "Rename\n\nLarge-change: mechanical rename");
+  for (const [line, check] of [
+    ["Large-change: mechanical rename", "change-size"],
+    ["Large-change: mechanical rename", "change-note"],
+    ["No-test: it only moved", "change-tests"],
+  ]) {
+    test(`after "${line}", ${check} measures later pushes from the last one`, () => {
+      const dir = project();
+      git(dir, "commit", "-q", "--allow-empty", "-m", `Rename\n\n${line}`);
 
-    assert.equal(sizeBase(dir, ZERO), "not checked", "the push that brings the line");
+      assert.equal(baseFor(check, dir, ZERO), "not checked", "the push that brings the line");
 
-    const pushed = sha(dir, "HEAD");
-    git(dir, "commit", "-q", "--allow-empty", "-m", "more work");
-    assert.equal(sizeBase(dir, pushed), pushed, "the next push counts only its own work");
-  });
+      const pushed = sha(dir, "HEAD");
+      git(dir, "commit", "-q", "--allow-empty", "-m", "more work");
+      assert.equal(baseFor(check, dir, pushed), pushed, "the next push counts only its own work");
+    });
+  }
 });
 
 describe("which repository the Claude Code hook checks", () => {

@@ -2,12 +2,13 @@
 /**
  * Runs every standards check before a push, and blocks the push when one
  * fails: the standards are up to date, the change and its Python files are
- * within the size limits, a big change has its architecture note, the Python
- * files have type hints and add no circular import, and the gate passes. By
- * default it runs at the repository root with `format:check`, `lint`, and the
- * remote's default branch as $BASE; an optional `dovindustries.json` overrides
- * those for subfolders or custom scripts. A commit line
- * `Large-change: <reason>` skips the size limit and the note.
+ * within the size limits, a big change has its architecture note, new app code
+ * has a test, the Python files have type hints and add no circular import, and
+ * the gate passes. By default it runs at the repository root with
+ * `format:check`, `lint`, and the remote's default branch as $BASE; an optional
+ * `dovindustries.json` overrides those for subfolders or custom scripts. A
+ * commit line `Large-change: <reason>` skips the size limit and the note, and
+ * `No-test: <reason>` skips the test.
  *
  * Two callers:
  * - Git's pre-push hook runs it with `--git`, for every push from any agent or
@@ -108,27 +109,47 @@ const gitNotice = (message) => {
 };
 
 /**
- * The checks on the size of the change, unless a commit gives a reason to skip
- * them.
+ * The checks that a commit message can give a reason to skip, by the line that
+ * gives it.
+ *
+ * @type {Array<{ marker: string, subject: string, checks: Array<[string, string]> }>}
+ */
+const SKIPPABLE = [
+  {
+    marker: "Large-change",
+    subject: "change size",
+    checks: [
+      ["change size", "change-size"],
+      ["architecture note", "change-note"],
+    ],
+  },
+  { marker: "No-test", subject: "new app code", checks: [["test for new code", "change-tests"]] },
+];
+
+/**
+ * The checks on the change as a whole that no commit gives a reason to skip.
  *
  * @param {string} projectDir
  * @param {{ base: string, pushedBefore: string | null }} push
  * @param {Notice} notice
  * @returns {Check[]}
  */
-function sizeChecks(projectDir, push, notice) {
-  const { reason, base } = reasonToSkip(projectDir, "Large-change", push);
-  if (reason) {
-    notice(`dovindustries: change size not checked. Large-change: ${reason}`);
-    return [];
-  }
-  if (base !== push.base) {
-    notice("dovindustries: change size counts only what is new since the last push.");
-  }
-  return [
-    { name: "change size", args: ["change-size", "--base", base], cwd: projectDir },
-    { name: "architecture note", args: ["change-note", "--base", base], cwd: projectDir },
-  ];
+function changeChecks(projectDir, push, notice) {
+  return SKIPPABLE.flatMap(({ marker, subject, checks }) => {
+    const { reason, base } = reasonToSkip(projectDir, marker, push);
+    if (reason) {
+      notice(`dovindustries: ${subject} not checked. ${marker}: ${reason}`);
+      return [];
+    }
+    if (base !== push.base) {
+      notice(`dovindustries: ${subject} counts only what is new since the last push.`);
+    }
+    return checks.map(([name, command]) => ({
+      name,
+      args: [command, "--base", base],
+      cwd: projectDir,
+    }));
+  });
 }
 
 /**
@@ -136,16 +157,16 @@ function sizeChecks(projectDir, push, notice) {
  * app's folder.
  *
  * @param {GateSettings} settings
- * @param {{ projectDir: string, workDir: string, base: string, changeChecks: Check[] }} where
+ * @param {{ projectDir: string, workDir: string, base: string, onChange: Check[] }} where
  * @returns {Check[]}
  */
-function pushChecks(settings, { projectDir, workDir, base, changeChecks }) {
+function pushChecks(settings, { projectDir, workDir, base, onChange }) {
   const options = ["--format", settings.format, "--lint", settings.lint].map((value) =>
     value.replaceAll("$BASE", base),
   );
   return [
     { name: "standards up to date", args: ["--check"], cwd: projectDir },
-    ...changeChecks,
+    ...onChange,
     { name: "Python file size", args: ["file-size", "--base", base], cwd: projectDir },
     { name: "Python type hints", args: ["type-hints", "--base", base], cwd: projectDir },
     { name: "Python imports", args: ["import-cycles", "--base", base], cwd: projectDir },
@@ -222,8 +243,8 @@ export async function gateBeforePush(projectDir, notice, pushedBefore = null) {
   }
   const { settings, workDir, runner } = ready;
   const base = baseCommit(projectDir, settings.branch);
-  const changeChecks = sizeChecks(projectDir, { base, pushedBefore }, notice);
-  const checks = pushChecks(settings, { projectDir, workDir, base, changeChecks });
+  const onChange = changeChecks(projectDir, { base, pushedBefore }, notice);
+  const checks = pushChecks(settings, { projectDir, workDir, base, onChange });
   const failures = [];
   for (const check of checks) {
     const result = await runCheck(runner, check);
