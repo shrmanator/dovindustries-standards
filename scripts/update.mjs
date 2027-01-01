@@ -5,14 +5,15 @@
  * the rules, checklists and hooks are the new release's, not this one's.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { installFolder } from "./manifest.mjs";
 import { lastLines } from "./run-quietly.mjs";
 import { INSTALL_FILES } from "./setup-eslint.mjs";
 import { addDevCommand, standardsSource } from "./setup-javascript.mjs";
 import { install, uncommitted } from "./setup.mjs";
 import { RELEASES } from "./standards.mjs";
-import { gateSettings, INSTALLED_CLI, STANDARDS_PKG } from "../hooks/gate-config.mjs";
+import { INSTALLED_CLI, STANDARDS_PKG } from "../hooks/gate-config.mjs";
 import { assertProject, fail } from "./sync.mjs";
 
 export const USAGE = `Usage: dovindustries-standards update [project-dir]
@@ -40,19 +41,6 @@ export function newestRelease(listed) {
   const newer = (/** @type {number[]} */ a, /** @type {number[]} */ b) =>
     a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
   return versions.sort(newer).at(-1)?.join(".") ?? null;
-}
-
-/**
- * Where the project installs the standards: the app's folder, when
- * dovindustries.json names one that has a package.json, else the root.
- *
- * @param {string} projectDir
- */
-function installFolder(projectDir) {
-  const settings = gateSettings(projectDir);
-  const app =
-    settings && !("error" in settings) ? resolve(projectDir, settings.folder) : projectDir;
-  return existsSync(join(app, "package.json")) ? app : projectDir;
 }
 
 /** @param {string} dir @returns {string | null} */

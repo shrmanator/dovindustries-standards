@@ -17,6 +17,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { installGitHook } from "./git-hook.mjs";
+import { addHookScript, neededHookScript } from "./hook-script.mjs";
 import { linkProblem } from "./links.mjs";
 import { done } from "./style.mjs";
 import { instructionProblems, writeInstructions } from "./instructions.mjs";
@@ -29,6 +30,7 @@ const PROJECT_MARKERS = ["package.json", "pyproject.toml", ".git"];
 export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
        dovindustries-standards setup [--no-install] [project-dir]
        dovindustries-standards update [project-dir]
+       dovindustries-standards hook
        dovindustries-standards gate [--format "<script> [args]"] [--lint "<script> [args]"]
        dovindustries-standards change-size --base <ref> [--max <lines>]
        dovindustries-standards file-size --base <ref>
@@ -40,7 +42,8 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
   .dovindustries/, an "@AGENTS.md" line into CLAUDE.md (Claude Code does
   not read AGENTS.md when a CLAUDE.md exists), and two hooks into
   .claude/settings.json: lint each file as it is written, and run the gate
-  before a push.
+  before a push. Where package.json installs the standards, a "prepare" script
+  there gives each fresh clone its push check when its packages are installed.
 
   --check   Change nothing; exit 1 if the project's copy is out of date.
             The gate command checks that the gate is complete.
@@ -48,6 +51,7 @@ export const USAGE = `Usage: dovindustries-standards [--check] [project-dir]
 
   setup     Sync, then add what the project's gate is missing.
   update    Install the newest release from GitHub, then sync from it.
+  hook      Give this clone its push check, as the "prepare" script does.
 
   Run setup, update, gate, change-size, file-size, type-hints or import-cycles
   with --help for details.
@@ -124,11 +128,15 @@ function check({ projectDir, settingsPath, expected }) {
   if (!hasCurrentHooks(settingsOrFail(settingsPath))) {
     problems.push("out of date: the hooks in .claude/settings.json");
   }
-  if (problems.length) {
-    fail(
-      `${problems.join("\n")}\n\nTo restore them from the installed v${version}, run: ${SYNC_COMMAND}`,
+  const script = neededHookScript(projectDir);
+  if (script?.text) {
+    problems.push(
+      `${script.path} has no ${script.name} script to give a fresh clone its push check`,
     );
   }
+  const restore = `To restore them from the installed v${version}, run: ${SYNC_COMMAND}`;
+  const report = [...(problems.length ? [problems.join("\n"), restore] : []), script?.todo];
+  if (report.some(Boolean)) fail(report.filter(Boolean).join("\n\n"));
   process.stdout.write(`dovindustries standards v${version} are up to date.\n`);
 }
 
@@ -151,7 +159,10 @@ function removeWithEmptyFolders(file) {
 function sync({ projectDir, settingsPath, expected }) {
   // Validate everything before changing anything.
   const written = [SHARED_DIR, ".claude", "AGENTS.md", "CLAUDE.md", ...expected.keys()];
-  const linked = linkProblem(projectDir, [...written, relative(projectDir, settingsPath)]);
+  written.push(relative(projectDir, settingsPath));
+  const script = neededHookScript(projectDir);
+  if (script?.text) written.push(script.path);
+  const linked = linkProblem(projectDir, written);
   if (linked) fail(linked);
   const settings = settingsOrFail(settingsPath);
   instructionsOrFail(projectDir);
@@ -172,6 +183,21 @@ function sync({ projectDir, settingsPath, expected }) {
   if (hookNote) process.stdout.write(`${hookNote}\n`);
 }
 
+/** @param {string} projectDir @returns {Plan} */
+const planFor = (projectDir) => ({
+  projectDir,
+  settingsPath: join(projectDir, ".claude", "settings.json"),
+  expected: expectedFiles(projectDir),
+});
+
+/**
+ * Copies the standards into a project, all but package.json's script, which
+ * setup adds itself once it has installed them.
+ *
+ * @param {string} projectDir
+ */
+export const syncFiles = (projectDir) => sync(planFor(projectDir));
+
 /**
  * Copies the standards into a project, or with --check, verifies them.
  *
@@ -184,12 +210,12 @@ export function runSync(args) {
     return;
   }
   assertProject(options.projectDir);
-
-  const plan = {
-    projectDir: options.projectDir,
-    settingsPath: join(options.projectDir, ".claude", "settings.json"),
-    expected: expectedFiles(options.projectDir),
-  };
-  if (options.check) check(plan);
-  else sync(plan);
+  if (options.check) {
+    check(planFor(options.projectDir));
+    return;
+  }
+  syncFiles(options.projectDir);
+  const script = addHookScript(options.projectDir);
+  if (script.done) process.stdout.write(`${done(script.done)}\n`);
+  if (script.todo) process.stdout.write(`${script.todo}\n`);
 }

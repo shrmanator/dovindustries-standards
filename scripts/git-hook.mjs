@@ -32,6 +32,31 @@ exec node "$hook" --git
  */
 const git = (cwd, args) => spawnSync("git", args, { cwd, encoding: "utf8" });
 
+/** The hooks folder the project chose, or "" for git's own. @param {string} projectDir */
+const chosenFolder = (projectDir) =>
+  (git(projectDir, ["config", "core.hooksPath"]).stdout ?? "").trim();
+
+/** Where this clone keeps its pre-push hook; null outside a repository. @param {string} projectDir */
+function pushHookPath(projectDir) {
+  const found = git(projectDir, ["rev-parse", "--git-path", "hooks/pre-push"]);
+  return found.status === 0 ? resolve(projectDir, found.stdout.trim()) : null;
+}
+
+/** @param {string} path True for a hook the standards didn't write. */
+const isOwn = (path) =>
+  existsSync(path) && !readFileSync(path, "utf8").includes("gate-before-push.mjs");
+
+/**
+ * True when a push from this clone runs a hook of the project's own, which the
+ * standards leave alone.
+ *
+ * @param {string} projectDir
+ */
+export function hasOwnPushHook(projectDir) {
+  const path = pushHookPath(projectDir);
+  return Boolean(chosenFolder(projectDir)) || (path !== null && isOwn(path));
+}
+
 /**
  * Installs the hook; returns what to tell the person, or null when there is
  * nothing to say: no repository here, or the hook is already current.
@@ -41,21 +66,29 @@ const git = (cwd, args) => spawnSync("git", args, { cwd, encoding: "utf8" });
  */
 export function installGitHook(projectDir) {
   if (!existsSync(join(projectDir, ".git"))) return null;
-  if (git(projectDir, ["config", "core.hooksPath"]).stdout.trim()) {
+  if (chosenFolder(projectDir)) {
     return `core.hooksPath is set, so the git pre-push hook was not added. To run the gate before every push, call ${SCRIPT} --git from your own pre-push hook.`;
   }
-  const found = git(projectDir, ["rev-parse", "--git-path", "hooks/pre-push"]);
-  if (found.status !== 0) return null;
-  const path = resolve(projectDir, found.stdout.trim());
-  if (existsSync(path)) {
-    const text = readFileSync(path, "utf8");
-    if (text === LAUNCHER) return null;
-    if (!text.includes("gate-before-push.mjs")) {
-      return `Left your own git pre-push hook as it is, so the gate runs before a push only in Claude Code. To run it for every push, call ${SCRIPT} --git from that hook.`;
-    }
+  const path = pushHookPath(projectDir);
+  if (!path) return null;
+  if (isOwn(path)) {
+    return `Left your own git pre-push hook as it is, so the gate runs before a push only in Claude Code. To run it for every push, call ${SCRIPT} --git from that hook.`;
   }
+  if (existsSync(path) && readFileSync(path, "utf8") === LAUNCHER) return null;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, LAUNCHER);
   chmodSync(path, 0o755);
   return done("Added a git pre-push hook: every check runs before each push from this clone.");
+}
+
+/**
+ * The `hook` command, which a project's `prepare` script runs: gives the clone
+ * it runs in its push check. Installs run it, so it does nothing, rather than
+ * fail, where there is no clone, such as in a container's build.
+ */
+export function runHook() {
+  const top = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
+  if (top.status !== 0 || !existsSync(join(top.stdout.trim(), SCRIPT))) return;
+  const note = installGitHook(resolve(top.stdout.trim()));
+  if (note) process.stdout.write(`${note}\n`);
 }

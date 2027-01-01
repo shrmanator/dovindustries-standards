@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0
+
+- **A fresh clone gets its push check.** `.git/hooks` isn't committed, so a
+  new clone had no push check until someone ran sync there, and a bad push
+  from one, such as the copies cloud sessions make, went through. Sync, `setup`
+  and `update` now add a `prepare` script to the `package.json` that installs
+  the standards, which gives a clone its push check as soon as its packages
+  are installed. The push check fails while that script is missing.
+
 ## 0.19.3
 
 - `setup` installs its tools in a new Next.js project that uses npm. Such a

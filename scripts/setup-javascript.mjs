@@ -7,6 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withScripts } from "./manifest.mjs";
 import { ESLINT_PLUGINS, RULE_SET } from "./setup-eslint.mjs";
 import { readIfExists, RELEASES, STANDARDS_PACKAGE, version, withNewline } from "./standards.mjs";
 
@@ -163,12 +164,11 @@ export function planJavascript(projectDir) {
   const tools = [...new Set([...used.map(({ tool }) => tool), STANDARDS_PACKAGE])]
     .filter((tool) => !(tool in dependencies))
     .map((tool) => (tool === STANDARDS_PACKAGE ? STANDARDS_SOURCE : tool));
-  const indent = text.match(/^[ \t]+(?=")/m)?.[0] ?? "  ";
   const changes = [
     added.length
       ? {
           path: "package.json",
-          text: `${JSON.stringify({ ...manifest, scripts }, null, indent)}\n`,
+          text: withScripts(text, scripts),
           summary: `added scripts ${added.map(({ name }) => name).join(", ")}`,
         }
       : null,

@@ -14,12 +14,13 @@ import { askToCreate, createConfig, HOW_TO, INSTALL_FILES } from "./setup-eslint
 import { planJavascript } from "./setup-javascript.mjs";
 import { planPython } from "./setup-python.mjs";
 import { isJavascriptProject, isPythonProject } from "./standards.mjs";
+import { addHookScript, neededHookScript } from "./hook-script.mjs";
 import { bear } from "./bear.mjs";
 import { lastLines, runQuietly } from "./run-quietly.mjs";
 import { withSpinner } from "./spinner.mjs";
 import { done, paint } from "./style.mjs";
 import { linkProblem } from "./links.mjs";
-import { assertProject, fail, runSync } from "./sync.mjs";
+import { assertProject, fail, syncFiles } from "./sync.mjs";
 
 /** @typedef {import("./setup-javascript.mjs").SetupPlan} SetupPlan */
 
@@ -104,7 +105,10 @@ function report({ changes, todo: planned }, steps) {
  */
 function refuseUncommitted(projectDir, result) {
   const installs = result.install || result.eslint ? INSTALL_FILES : [];
-  const problem = uncommitted(projectDir, [...result.changes.map(({ path }) => path), ...installs]);
+  const script = neededHookScript(projectDir);
+  const scripts = script?.text ? [script.path] : [];
+  const changed = result.changes.map(({ path }) => path);
+  const problem = uncommitted(projectDir, [...changed, ...installs, ...scripts]);
   if (problem) fail(`setup changed nothing: ${problem}`);
 }
 
@@ -221,11 +225,14 @@ export async function runSetup(args) {
   if (linked) fail(`setup changed nothing: ${linked}`);
   process.stdout.write(bear(process.stdout));
   const create = Boolean(result.eslint) && !skipInstall && (await askToCreate());
-  runSync([projectDir]);
+  syncFiles(projectDir);
   for (const { path, text } of result.changes) {
     mkdirSync(dirname(join(projectDir, path)), { recursive: true });
     writeFileSync(join(projectDir, path), text);
   }
   const installed = await installTools(result.install, { projectDir, skipInstall });
-  report(result, [installed, await eslintStep(result.eslint, { projectDir, create, installed })]);
+  // package.json lists the standards only now, and the next step installs again.
+  const hookScript = addHookScript(projectDir);
+  const eslint = await eslintStep(result.eslint, { projectDir, create, installed });
+  report(result, [installed, hookScript, eslint]);
 }

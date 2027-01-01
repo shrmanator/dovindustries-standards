@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { runChangeSize } from "./change-size.mjs";
 import { runFileSize } from "./file-size.mjs";
+import { runHook } from "./git-hook.mjs";
 import { runImportCycles } from "./import-cycles.mjs";
 import { runGate } from "./run-gate.mjs";
 import { runSetup } from "./setup.mjs";
@@ -29,10 +30,12 @@ if (runCheck) {
   await runSetup(rest);
 } else if (command === "update") {
   await runUpdate(rest);
+} else if (command === "hook") {
+  runHook();
 } else if (command && /^\w[\w-]*$/.test(command) && !existsSync(command)) {
   // A word that is no folder here, such as "updat", is a mistyped command.
   fail(
-    `unknown command "${command}". The commands are setup, update, gate, change-size,` +
+    `unknown command "${command}". The commands are setup, update, hook, gate, change-size,` +
       " file-size, type-hints and import-cycles; with no command, it syncs the project." +
       " Run it with --help for details.",
   );

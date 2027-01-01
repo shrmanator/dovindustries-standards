@@ -10,7 +10,7 @@ The [README](../README.md) has the short version. This is the whole of it: what
 2. From the project root:
 
    ```sh
-   npx github:shrmanator/dovindustries-standards#v0.19.3 setup
+   npx github:shrmanator/dovindustries-standards#v0.20.0 setup
    ```
 
 3. Do what it lists under "Next", then run the gate and commit.
@@ -63,7 +63,7 @@ package of that name from the npm registry when none is installed.
 A project on v0.15.0 or older has no `update` yet. Move it once with:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.19.3 update
+npx github:shrmanator/dovindustries-standards#v0.20.0 update
 ```
 
 ## An existing project, by hand
@@ -73,7 +73,7 @@ npx github:shrmanator/dovindustries-standards#v0.19.3 update
 From the project root:
 
 ```sh
-npx github:shrmanator/dovindustries-standards#v0.19.3
+npx github:shrmanator/dovindustries-standards#v0.20.0
 ```
 
 This puts:
@@ -94,11 +94,17 @@ This puts:
   skips the change-size limit for the push that brings it; later pushes of
   the branch count only what is new since. The checks run on the files
   checked out, so the hook refuses a push of another branch, and lets a push
-  that only deletes branches or sends tags through unchecked. `.git/hooks`
-  isn't committed, so each clone
-  gets the hook when sync or `setup` runs there. Sync leaves a pre-push hook
-  of your own, or a hooks folder set with `core.hooksPath`, as it is, and says
-  so.
+  that only deletes branches or sends tags through unchecked. Sync leaves a
+  pre-push hook of your own, or a hooks folder set with `core.hooksPath`, as it
+  is, and says so.
+- **A `prepare` script in `package.json`**, once it installs the standards:
+  `dovindustries-standards hook || exit 0`. `.git/hooks` isn't committed, so a
+  fresh clone has no push check until this script, sync or `setup` runs there.
+  Package managers run it after installing a project's packages (Yarn 2 and
+  later only run `postinstall`, so there it has that name). An install without
+  dev dependencies, such as a production one, still succeeds. If the project's
+  `prepare` already runs something else, sync leaves it and says what to add,
+  and the push check fails until it's added.
 - **Two hooks in `.claude/settings.json`**, keeping any settings already
   there. Claude Code lints each file as it is written. It also runs the gate
   before a `git push` that git's own hook won't check: where that hook isn't
@@ -119,7 +125,7 @@ lints a file, and the gate command runs the gate.
 the three plugins its rules use:
 
 ```sh
-pnpm add -D github:shrmanator/dovindustries-standards#v0.19.3 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
+pnpm add -D github:shrmanator/dovindustries-standards#v0.20.0 typescript-eslint eslint-plugin-import-x eslint-import-resolver-typescript
 ```
 
 Then add the rule set to `eslint.config.mjs`, after the project's own config:

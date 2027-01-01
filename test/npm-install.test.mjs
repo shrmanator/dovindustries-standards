@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import { install as setupInstall } from "../scripts/setup.mjs";
-import { REPO_ROOT, tempDir, write } from "./helpers.mjs";
+import { git, REPO_ROOT, runScript, tempDir, write } from "./helpers.mjs";
 
 const run = promisify(execFile);
 
@@ -117,4 +117,27 @@ test("setup tries only once more when the Node in use is too old as well", async
     /^Install the tools: npm install .* @types\/node@\d+ \(it failed/,
   );
   assert.deepEqual(manifest, before);
+});
+
+test("installing packages in a fresh clone gives it its push check", async () => {
+  const project = tempDir();
+  git(project, "init", "-q", "-b", "main");
+  const devDependencies = { "@dovindustries/standards": `file:${REPO_ROOT}` };
+  write(project, { "package.json": JSON.stringify({ devDependencies }) });
+  assert.equal(runScript("scripts/cli.mjs", [project]).status, 0);
+  git(project, "add", "-A");
+  git(project, "commit", "-qm", "start");
+
+  /** Clones the project, installs its packages, and looks for the push check. */
+  const installClone = async (...options) => {
+    const clone = join(tempDir(), "clone");
+    git(project, "clone", "-q", project, clone);
+    const args = ["install", "--install-links", "--legacy-peer-deps", "--no-audit", ...options];
+    await run("npm", args, { cwd: clone, shell: process.platform === "win32" });
+    return existsSync(join(clone, ".git/hooks/pre-push"));
+  };
+
+  assert.equal(await installClone(), true);
+  // A production install has no standards to run, and must succeed without.
+  assert.equal(await installClone("--omit=dev"), false);
 });

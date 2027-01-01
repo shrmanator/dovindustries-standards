@@ -216,7 +216,7 @@ describe("setup, Python", () => {
       /Install the tools: npm install -D github:shrmanator\/dovindustries-standards#v\d+\.\d+\.\d+$/m,
     );
     assert.equal(readText(project, ".gitignore"), "__pycache__/\nnode_modules/\n");
-    // Once installed, the package.json that holds them changes nothing.
+    // Once installed, the package.json that holds them gains only their script.
     write(project, {
       "package.json": JSON.stringify({
         devDependencies: { "@dovindustries/standards": "github:x/y#v1.0.0" },
@@ -224,7 +224,8 @@ describe("setup, Python", () => {
     });
     const again = setup(project).stdout;
     assert.doesNotMatch(again, /Install the tools/);
-    assert.doesNotMatch(again, /package\.json/);
+    assert.match(again, /package\.json: added a prepare script/);
+    assert.doesNotMatch(setup(project).stdout, /package\.json/);
   });
 });
 
