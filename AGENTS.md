@@ -15,9 +15,8 @@ These rules apply in every dovindustries project, to every person and every
 agent working in it. The rest of this file and the project's own docs add to
 them, and win where the two conflict.
 
-The detailed checklists are in `.dovindustries/checklists/`. Review every diff
-against the code smells, coding standard and testing checklists; open the
-others when a change touches their area.
+The detailed checklists in `.dovindustries/checklists/` are for reference: open
+one when a change touches its area.
 
 ### Swappable boundaries
 

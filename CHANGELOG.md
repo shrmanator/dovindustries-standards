@@ -15,6 +15,9 @@
 - **New app code needs a test.** The push check fails a change that adds 100 or
   more lines of app code and nothing to a test, unless a commit message says
   why in a `No-test: <reason>` line. `change-tests` runs it by hand.
+- **The checklists are for reference.** The rules asked for every change to be
+  reviewed against three of them, 12,000 words in all. They now say to open
+  one when a change touches its area.
 
 ## 0.19.3
 
