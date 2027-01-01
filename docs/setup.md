@@ -93,11 +93,11 @@ This puts:
   has a test, the Python files have type hints and add no circular import, and
   the gate passes. A commit line `Large-change: <reason>` skips the change-size
   limit and the note, and `No-test: <reason>` the test, for the push that brings
-  it; later pushes of the branch count only what is new since. The checks run on the files
-  checked out, so the hook refuses a push of another branch, and lets a push
-  that only deletes branches or sends tags through unchecked. Sync leaves a
-  pre-push hook of your own, or a hooks folder set with `core.hooksPath`, as it
-  is, and says so.
+  it; later pushes of the branch count only what is new since. The checks run on
+  the files checked out, so the hook refuses a push of another branch, and lets
+  a push that only deletes branches or sends tags through unchecked. Sync leaves
+  a pre-push hook of your own, or a hooks folder set with `core.hooksPath`, as
+  it is, and says so.
 - **A `prepare` script in `package.json`**, once it installs the standards:
   `dovindustries-standards hook || exit 0`. `.git/hooks` isn't committed, so a
   fresh clone has no push check until this script, sync or `setup` runs there.
